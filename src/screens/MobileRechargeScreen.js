@@ -214,7 +214,7 @@ const MobileRechargeScreen = ({ navigation }) => {
           style={styles.phoneInput}
         />
 
-       {/* Amount */}
+        {/* Amount */}
 
         <Text style={styles.label}>
           Choose amount
@@ -249,22 +249,22 @@ const MobileRechargeScreen = ({ navigation }) => {
               </TouchableOpacity>
             );
           })}
-
-          <TouchableOpacity
-            style={styles.otherAmountCard}
-            onPress={() => setSelectedAmount("Other")}
-          >
-            <Text
-              style={[
-                styles.amountText,
-                selectedAmount === "Other" &&
-                  styles.activeAmountText,
-              ]}
-            >
-              Other
-            </Text>
-          </TouchableOpacity>
         </View>
+
+                <TouchableOpacity
+          style={styles.otherAmountCard}
+          onPress={() => setSelectedAmount("Other")}
+        >
+          <Text
+            style={[
+              styles.amountText,
+              selectedAmount === "Other" &&
+                styles.activeAmountText,
+            ]}
+          >
+            Other
+          </Text>
+        </TouchableOpacity>
 
       {/* Selected Amount */}
 
