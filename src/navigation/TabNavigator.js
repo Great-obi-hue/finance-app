@@ -1,7 +1,8 @@
 // TabNavigator.js
 import React from "react";
+import { Text } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-
+import { Ionicons } from "@expo/vector-icons";
 
 import HomeScreen from "../screens/HomeScreen";
 import SearchStack from "../services/SearchStack";
@@ -15,39 +16,25 @@ const TabNavigator = () => {
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomTabBar {...props} />}
-      screenOptions={{ 
-        headerShown: false 
-      }}
       screenOptions={({ route }) => ({
         headerShown: false,
-
         tabBarStyle: {
           height: 70,
           paddingBottom: 10,
           paddingTop: 10,
         },
-
         tabBarActiveTintColor: "#2563EB",
         tabBarInactiveTintColor: "#787c79",
-
         tabBarIcon: ({ color, size, focused }) => {
           let iconName;
 
           if (route.name === "Home") {
             iconName = focused ? "home" : "home-outline";
-          }
-
-          else if (route.name === "Search") {
+          } else if (route.name === "Search") {
             iconName = focused ? "search" : "search-outline";
-          }
-
-          else if (route.name === "News") {
-            iconName = focused
-              ? "mail"
-              : "mail-outline";
-          }
-
-          else if (route.name === "Settings") {
+          } else if (route.name === "News") {
+            iconName = focused ? "mail" : "mail-outline";
+          } else if (route.name === "Settings") {
             iconName = focused ? "settings-sharp" : "settings-outline";
           }
 
@@ -59,7 +46,6 @@ const TabNavigator = () => {
             />
           );
         },
-
         tabBarLabel: ({ focused, color }) =>
           focused ? (
             <Text

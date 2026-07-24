@@ -14,12 +14,12 @@ const beneficiaries = [
   {
     id: 1,
     name: "Emma",
-    image: require("../../assets/images/emma.jpg"),
+    image: require("../../assets/images/exchange.svg"),
   },
   {
     id: 2,
     name: "Justin",
-    image: require("../../assets/images/justin.jpg"),
+    image: require("../../assets/images/exchange.svg"),
   },
 ];
 
@@ -214,7 +214,7 @@ const MobileRechargeScreen = ({ navigation }) => {
           style={styles.phoneInput}
         />
 
-        {/* Amount */}
+       {/* Amount */}
 
         <Text style={styles.label}>
           Choose amount
@@ -249,23 +249,22 @@ const MobileRechargeScreen = ({ navigation }) => {
               </TouchableOpacity>
             );
           })}
-        </View>
 
-                <TouchableOpacity
-          style={styles.otherAmountCard}
-          onPress={() => setSelectedAmount("Other")}
-        >
-          <Text
-            style={[
-              styles.amountText,
-              selectedAmount === "Other" &&
-                styles.activeAmountText,
-            ]}
+          <TouchableOpacity
+            style={styles.otherAmountCard}
+            onPress={() => setSelectedAmount("Other")}
           >
-            Other
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Text
+              style={[
+                styles.amountText,
+                selectedAmount === "Other" &&
+                  styles.activeAmountText,
+              ]}
+            >
+              Other
+            </Text>
+          </TouchableOpacity>
+        </View>
 
       {/* Selected Amount */}
 
