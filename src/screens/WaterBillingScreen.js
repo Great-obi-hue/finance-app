@@ -28,7 +28,7 @@ const WATER_BOARDS = [
 const BILL_NUMBER_LENGTH = 11;
 const AMOUNTS = [1000, 3000, 7000];
 
-export default function WaterBillingScreen({ navigation }) {
+function WaterBillingScreen({ navigation }) {
   const { theme } = useTheme();
 
   const [waterBoard, setWaterBoard] = useState(null);

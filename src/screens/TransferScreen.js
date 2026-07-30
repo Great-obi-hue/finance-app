@@ -12,18 +12,22 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { fetchTransferContacts } from '../services/financeService';
+import { useNavigation } from "@react-navigation/native";
+
 
 export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipient }) {
     const [contacts, setContacts] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
+    const navigation = useNavigation();
+
 
     useEffect(() => {
         async function loadContacts() {
-        setLoading(true);
-        const data = await fetchTransferContacts();
-        setContacts(data || []);
-        setLoading(false);
+            setLoading(true);
+            const data = await fetchTransferContacts();
+            setContacts(data || []);
+            setLoading(false);
         }
         loadContacts();
     }, []);
@@ -36,80 +40,85 @@ export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipie
 
     const renderContactItem = ({ item }) => (
         <TouchableOpacity
-        style={styles.contactCard}
-        activeOpacity={0.6}
-        onPress={() => onSelectRecipient && onSelectRecipient(item)}
+            style={styles.contactCard}
+            activeOpacity={0.6}
+            onPress={() => onSelectRecipient && onSelectRecipient(item)}
         >
-        <View style={styles.leftRow}>
-            {item.avatar ? (
-            <Image source={{ uri: item.avatar }} style={styles.avatar} />
-            ) : (
-            <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                <Text style={styles.avatarInitials}>
-                {item.name ? item.name.charAt(0).toUpperCase() : '?'}
-                </Text>
+            <View style={styles.leftRow}>
+                {item.avatar ? (
+                    <Image source={{ uri: item.avatar }} style={styles.avatar} />
+                ) : (
+                    <View style={[styles.avatar, styles.avatarPlaceholder]}>
+                        <Text style={styles.avatarInitials}>
+                            {item.name ? item.name.charAt(0).toUpperCase() : '?'}
+                        </Text>
+                    </View>
+                )}
+                <Text style={styles.contactName}>{item.name}</Text>
             </View>
-            )}
-            <Text style={styles.contactName}>{item.name}</Text>
-        </View>
-        <Feather name="chevron-right" size={22} color="#C4C4C4" />
+            <Feather name="chevron-right" size={22} color="#C4C4C4" />
         </TouchableOpacity>
     );
 
     return (
         <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle="dark-content" />
 
-        {/* Header */}
-        <View style={styles.header}>
-            <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <Ionicons name="chevron-back" size={24} color="#0F172A" />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Transfer money to</Text>
-            <View style={{ width: 24 }} />
-        </View>
-
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-            <Feather name="search" size={18} color="#94A3B8" style={styles.searchIcon} />
-            <TextInput
-            style={styles.searchInput}
-            placeholder="Write name, phone or card number"
-            placeholderTextColor="#94A3B8"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            />
-        </View>
-
-        {/* Contact List / Empty State */}
-        <View style={styles.listContainer}>
-            {loading ? (
-            <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>No contacts</Text>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}
+                >
+                    <Ionicons
+                        name="chevron-back"
+                        size={28}
+                        color="#000"
+                    />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Transfer money to</Text>
+                <View style={{ width: 24 }} />
             </View>
-            ) : filteredContacts.length > 0 ? (
-            <FlatList
-                data={filteredContacts}
-                keyExtractor={(item, index) => item.id?.toString() || index.toString()}
-                renderItem={renderContactItem}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.listContent}
-            />
-            ) : (
-            <View style={styles.emptyContainer}>
-                <Ionicons name="people-outline" size={48} color="#CBD5E1" />
-                <Text style={styles.emptyText}>No contacts found</Text>
-                <Text style={styles.emptySubtext}>
-                When data is added to the database, recipient contacts will appear here.
-                </Text>
+
+            {/* Search Bar */}
+            <View style={styles.searchContainer}>
+                <Feather name="search" size={18} color="#94A3B8" style={styles.searchIcon} />
+                <TextInput
+                    style={styles.searchInput}
+                    placeholder="Write name, phone or card number"
+                    placeholderTextColor="#94A3B8"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                />
             </View>
-            )}
-        </View>
+
+            {/* Contact List / Empty State */}
+            <View style={styles.listContainer}>
+                {loading ? (
+                    <View style={styles.emptyContainer}>
+                        <Text style={styles.emptyText}>No contacts</Text>
+                    </View>
+                ) : filteredContacts.length > 0 ? (
+                    <FlatList
+                        data={filteredContacts}
+                        keyExtractor={(item, index) => item.id?.toString() || index.toString()}
+                        renderItem={renderContactItem}
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.listContent}
+                    />
+                ) : (
+                    <View style={styles.emptyContainer}>
+                        <Ionicons name="people-outline" size={48} color="#CBD5E1" />
+                        <Text style={styles.emptyText}>No contacts found</Text>
+                        <Text style={styles.emptySubtext}>
+                            When data is added to the database, recipient contacts will appear here.
+                        </Text>
+                    </View>
+                )}
+            </View>
         </SafeAreaView>
     );
-    }
+}
 
-    const styles = StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#FFFFFF',
@@ -119,7 +128,7 @@ export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipie
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 10,
+        paddingTop: 65,
         paddingBottom: 16,
     },
     backButton: {

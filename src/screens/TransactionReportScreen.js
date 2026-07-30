@@ -13,7 +13,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { fetchTransactionReport } from '../services/financeService';
-import { LinearGradient} from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from "@react-navigation/native";
+
 
 const { width } = Dimensions.get('window');
 
@@ -61,6 +63,8 @@ const groupTransactionsByDate = (rawTransactions) => {
     }));
 };
 
+
+
 // Helper to convert string amounts like "- $280.00" or "$3,456.98" to a raw Float number
 const parseAmount = (amountStr) => {
     if (typeof amountStr === 'number') return amountStr;
@@ -74,6 +78,8 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
     const [rawTransactions, setRawTransactions] = useState([]);
     const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
+    const navigation = useNavigation();
+
 
     useEffect(() => {
         async function loadReport() {
@@ -292,16 +298,16 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                     {/* Dynamic Budget Status Cards */}
                     <View>
                         <LinearGradient
-                                                colors={['#4c669f', '#2563EB']}
-                                                start={{ x: 0, y: 1 }}
-                                                end={{ x: 1, y: 0 }}
-                                                style={styles.budgetCardIn}
-                                            >
-                        <View>
-                            <Text style={styles.budgetTitleIn}>In Budget</Text>
-                            <Text style={styles.budgetSubtitleIn}>Shopping</Text>
-                        </View>
-                        <Text style={styles.budgetAmountIn}>$50.00/ $100.00</Text>
+                            colors={['#4c669f', '#2563EB']}
+                            start={{ x: 0, y: 1 }}
+                            end={{ x: 1, y: 0 }}
+                            style={styles.budgetCardIn}
+                        >
+                            <View>
+                                <Text style={styles.budgetTitleIn}>In Budget</Text>
+                                <Text style={styles.budgetSubtitleIn}>Shopping</Text>
+                            </View>
+                            <Text style={styles.budgetAmountIn}>$50.00/ $100.00</Text>
                         </LinearGradient>
                     </View>
 
