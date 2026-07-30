@@ -10,8 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+// import { useRoute } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 
 export default function TransferDetailsScreen({ recipient, onBack, onNavigateHome, onSend }) {
+    // const route = useRoute();
+    const navigation = useNavigation();
+
     // Fallback recipient info if no data is passed yet
     const targetRecipient = {
         name: recipient?.name || 'Jane Cooper',
@@ -22,115 +28,220 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
     const [amount, setAmount] = useState('320.00');
 
     const handleSend = () => {
-        if (onSend) {
+    if (onSend) {
         onSend({
-            amount: amount || '320',
-            recipientName: targetRecipient.name ? targetRecipient.name.split(' ')[0] : 'Jane',
+            amount: amount || "320",
+            recipientName: targetRecipient.name
+                ? targetRecipient.name.split(" ")[0]
+                : "Jane",
             recipientFullName: targetRecipient.name,
-            id: 'TXN-' + Math.floor(10000000 + Math.random() * 90000000),
+            id: "TXN-" + Math.floor(10000000 + Math.random() * 90000000),
             date: new Date().toLocaleDateString(),
         });
-        }
-    };
+    }
+
+    navigation.navigate("TransferSuccess", {
+        amount: amount || "320",
+        recipientName: targetRecipient.name
+            ? targetRecipient.name.split(" ")[0]
+            : "Jane",
+        recipientFullName: targetRecipient.name,
+        id: "TXN-" + Math.floor(10000000 + Math.random() * 90000000),
+        date: new Date().toLocaleDateString(),
+    });
+};
+
+    const [showDropdown, setShowDropdown] = useState(false);
+    const [selectedCard, setSelectedCard] = useState("master");
 
     return (
         <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle="dark-content" />
 
-        {/* Header */}
-        <View style={styles.header}>
-            <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <Ionicons name="chevron-back" size={24} color="#0F172A" />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Transfer money to</Text>
-            <View style={{ width: 24 }} />
-        </View>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()}>
+                    <Ionicons
+                        name="chevron-back"
+                        size={28}
+                        color="#000" />
+                </TouchableOpacity>
 
-        {/* Recipient Profile */}
-        <View style={styles.profileSection}>
-            {targetRecipient.avatar ? (
-            <Image source={{ uri: targetRecipient.avatar }} style={styles.avatar} />
-            ) : (
-            <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                <Text style={styles.avatarInitials}>
-                {targetRecipient.name ? targetRecipient.name.charAt(0).toUpperCase() : '?'}
+                <Text style={styles.title}>
+                    Transfer money to
                 </Text>
             </View>
-            )}
-            <Text style={styles.recipientName}>{targetRecipient.name}</Text>
-            <Text style={styles.recipientCard}>{targetRecipient.cardNumber}</Text>
-        </View>
 
-        {/* Amount Input */}
-        <View style={styles.amountSection}>
-            <View style={styles.amountRow}>
-            <Text style={styles.currencySymbol}>$</Text>
-            <TextInput
-                style={styles.amountInput}
-                value={amount}
-                onChangeText={setAmount}
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                placeholderTextColor="#94A3B8"
-            />
+            {/* Recipient Profile */}
+            <View style={styles.profileSection}>
+                {targetRecipient.avatar ? (
+                    <Image source={{ uri: targetRecipient.avatar }} style={styles.avatar} />
+                ) : (
+                    <View style={[styles.avatar, styles.avatarPlaceholder]}>
+                        <Text style={styles.avatarInitials}>
+                            {targetRecipient.name ? targetRecipient.name.charAt(0).toUpperCase() : '?'}
+                        </Text>
+                    </View>
+                )}
+                <Text style={styles.recipientName}>{targetRecipient.name}</Text>
+                <Text style={styles.recipientCard}>{targetRecipient.cardNumber}</Text>
             </View>
-            <Text style={styles.feeText}>No fee</Text>
-        </View>
 
-        {/* Select Account Selector */}
-        <View style={styles.accountSection}>
-            <Text style={styles.accountLabel}>Select your account</Text>
-            
-            <TouchableOpacity style={styles.accountCard} activeOpacity={0.8}>
-            <View style={styles.accountLeft}>
-                {/* Mastercard overlapping circles badge */}
-                <View style={styles.mcBadge}>
-                <View style={[styles.mcCircle, { backgroundColor: '#EB001B' }]} />
-                <View style={[styles.mcCircle, { backgroundColor: '#F79E1B', marginLeft: -10 }]} />
+            {/* Amount Input */}
+            <View style={styles.amountSection}>
+                <View style={styles.amountRow}>
+                    <Text style={styles.currencySymbol}>$</Text>
+                    <TextInput
+                        style={styles.amountInput}
+                        value={amount}
+                        onChangeText={setAmount}
+                        keyboardType="decimal-pad"
+                        placeholder="0.00"
+                        placeholderTextColor="#94A3B8"
+                    />
                 </View>
-                <View style={styles.accountDetails}>
-                <Text style={styles.accountCardNumber}>•••• 2236</Text>
-                <Text style={styles.accountBalance}>Balance: $ 5300.00</Text>
-                </View>
+                <Text style={styles.feeText}>No fee</Text>
             </View>
-            <Feather name="chevron-down" size={20} color="#64748B" />
-            </TouchableOpacity>
-        </View>
 
-        {/* Send Button */}
-        <View style={styles.footer}>
-            <TouchableOpacity style={styles.sendButton} activeOpacity={0.8} onPress={handleSend}>
-            <Text style={styles.sendButtonText}>Send</Text>
-            </TouchableOpacity>
-        </View>
+            {/* Select Account Selector */}
+            <View style={styles.accountSection}>
+                <Text style={styles.accountLabel}>Select your account</Text>
+
+                {/* Selected Card */}
+                <TouchableOpacity
+                    style={styles.accountCard}
+                    activeOpacity={0.8}
+                    onPress={() => setShowDropdown(!showDropdown)}
+                >
+
+                    {selectedCard === "master" ? (
+
+                        <View style={styles.accountLeft}>
+                            <View style={styles.mcBadge}>
+                                <View style={[styles.mcCircle, { backgroundColor: "#EB001B" }]} />
+                                <View style={[styles.mcCircle, { backgroundColor: "#F79E1B", marginLeft: -10 }]} />
+                            </View>
+
+                            <View style={styles.accountDetails}>
+                                <Text style={styles.accountCardNumber}>•••• 2236</Text>
+                                <Text style={styles.accountBalance}>Balance: $5300.00</Text>
+                            </View>
+                        </View>
+
+                    ) : (
+
+                        <View style={styles.accountLeft}>
+                            <Text style={styles.visaText}>VISA</Text>
+
+                            <View style={styles.accountDetails}>
+                                <Text style={styles.accountCardNumber}>•••• 7654</Text>
+                                <Text style={styles.accountBalance}>Balance: $8100.00</Text>
+                            </View>
+                        </View>
+
+                    )}
+
+                    <Feather
+                        name={showDropdown ? "chevron-up" : "chevron-down"}
+                        size={20}
+                        color="#64748B"
+                    />
+
+                </TouchableOpacity>
+
+                {/* Dropdown */}
+                {showDropdown && (
+
+                    selectedCard === "master" ? (
+
+                        <TouchableOpacity
+                            style={[styles.accountCard, { marginTop: 10 }]}
+                            onPress={() => {
+                                setSelectedCard("visa");
+                                setShowDropdown(false);
+                            }}
+                        >
+
+                            <View style={styles.accountLeft}>
+                                <Text style={styles.visaText}>VISA</Text>
+
+                                <View style={styles.accountDetails}>
+                                    <Text style={styles.accountCardNumber}>•••• 7654</Text>
+                                    <Text style={styles.accountBalance}>Balance: $8100.00</Text>
+                                </View>
+                            </View>
+
+                        </TouchableOpacity>
+
+                    ) : (
+
+                        <TouchableOpacity
+                            style={[styles.accountCard, { marginTop: 10 }]}
+                            onPress={() => {
+                                setSelectedCard("master");
+                                setShowDropdown(false);
+                            }}
+                        >
+
+                            <View style={styles.accountLeft}>
+                                <View style={styles.mcBadge}>
+                                    <View style={[styles.mcCircle, { backgroundColor: "#EB001B" }]} />
+                                    <View style={[styles.mcCircle, { backgroundColor: "#F79E1B", marginLeft: -10 }]} />
+                                </View>
+
+                                <View style={styles.accountDetails}>
+                                    <Text style={styles.accountCardNumber}>•••• 2236</Text>
+                                    <Text style={styles.accountBalance}>Balance: $5300.00</Text>
+                                </View>
+                            </View>
+
+                        </TouchableOpacity>
+
+                    )
+
+                )}
+
+            </View>
+
+            {/* Send Button */}
+            <View style={styles.footer}>
+                <TouchableOpacity style={styles.sendButton} activeOpacity={0.8} onPress={handleSend}>
+                    <LinearGradient
+                        colors={['#4c669f', '#2563EB']}
+                        start={{ x: 0, y: 1 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.actionButton}
+                    >
+                        <Text style={styles.sendButtonText}>Send</Text>
+                    </LinearGradient>
+
+                </TouchableOpacity>
+            </View>
         </SafeAreaView>
     );
-    }
+}
 
-    const styles = StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
     header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        flexDirection: "row",
+        alignItems: "center",
         paddingHorizontal: 20,
-        paddingTop: 10,
-        paddingBottom: 16,
+        paddingTop: 65,
+        paddingBottom: 20,
     },
-    backButton: {
-        padding: 4,
-    },
-    headerTitle: {
-        fontSize: 22,
-        fontWeight: '700',
-        color: '#0F172A',
+    title: {
+        fontSize: 24,
+        fontWeight: "700",
+        color: "#000",
+        marginLeft: 10,
     },
     profileSection: {
         alignItems: 'center',
-        marginTop: 10,
+        marginTop: 20,
     },
     avatar: {
         width: 72,
@@ -230,11 +341,14 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
         fontSize: 15,
         fontWeight: '700',
         color: '#0F172A',
+        marginLeft: 10,
+
     },
     accountBalance: {
         fontSize: 12,
         color: '#94A3B8',
-        marginTop: 2,
+        marginTop: 10,
+        marginLeft: 10,
     },
     footer: {
         position: 'absolute',
@@ -243,15 +357,30 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
         right: 20,
     },
     sendButton: {
-        backgroundColor: '#6C5CE7',
-        height: 52,
-        borderRadius: 16,
-        justifyContent: 'center',
-        alignItems: 'center',
+        width: '100%',
+        borderRadius: 12,
+        overflow: 'hidden',
     },
     sendButtonText: {
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '600',
+    },
+    visaBadge: {
+        width: 40,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+
+    visaText: {
+        fontSize: 16,
+        fontWeight: "700",
+        color: "#1A1F71",
+    },
+    actionButton: {
+        paddingVertical: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 12,
     },
 });
