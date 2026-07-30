@@ -210,7 +210,6 @@ const styles = StyleSheet.create({
   rowValueBlue: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2563EB',
   },
   dashedLine: {
     borderStyle: 'dashed',
@@ -289,4 +288,3 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
   },
 });
-export default InternetBillingConfirmScreen;
