@@ -193,3 +193,14 @@ export const fetchUserProfile = async () => {
         return { displayName: "User", email: "" };
     }
 };
+
+
+export const fetchUserData = async () => {
+  return {
+    greetingName: "James",
+    cardHolder: "James Emem",
+    tier: "OverBridge Expert",
+    cardNumber: "4532 1845 9912 4438",
+    balance: 250000,
+  };
+};
