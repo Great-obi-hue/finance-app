@@ -1,121 +1,108 @@
-import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.svg';
 
 const WithdrawalSuccessfulScreen = ({ navigation }) => {
   const handleConfirm = () => {
-    // ===========================================
-    // TODO:
-    // Backend Placeholder
-    //
-    // - Refresh user's wallet/card balance
-    // - Refresh transaction history
-    // - Fetch latest account details
-    // ===========================================
-
-    navigation.navigate("Tabs");
+    // Navigate back to home or card management section
+    navigation.navigate('Home');
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        {/* Success Illustration */}
-        <Image
-          source={require("../../assets/images/exchange.svg")}
-          resizeMode="contain"
-          style={styles.image}
-        />
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.container}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          
+          {/* Success Illustration SVG */}
+          <View style={styles.illustrationWrapper}>
+            <WithdrawIllustrationSvg width={220} height={180} />
+          </View>
 
-        {/* Title */}
-        <Text style={styles.title}>
-          Successful withdrawal!
-        </Text>
+          {/* Success Title */}
+          <Text style={styles.successTitle}>Successful withdrawal!</Text>
 
-        {/* Message */}
-        <Text style={styles.description}>
-          You have successfully withdrawn money!
-        </Text>
-
-        <Text style={styles.description}>
-          Please check the balance in the card
-        </Text>
-
-        <Text style={styles.description}>
-          management section.
-        </Text>
-
-        {/* Button */}
-        <TouchableOpacity
-          style={styles.button}
-          activeOpacity={0.8}
-          onPress={handleConfirm}
-        >
-          <Text style={styles.buttonText}>
-            Confirm
+          {/* Success Subtext */}
+          <Text style={styles.successSubtitle}>
+            You have successfully withdrawn money! Please check the balance in the card management section.
           </Text>
-        </TouchableOpacity>
+
+          {/* Confirm Button with Dynamic Gradient */}
+          <TouchableOpacity
+            onPress={handleConfirm}
+            style={styles.buttonWrapper}
+          >
+            <LinearGradient
+              colors={['#4c669f', '#2563EB']}
+              start={{ x: 0, y: 1 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.actionButton}
+            >
+              <Text style={styles.actionTextActive}>Confirm</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+
+        </ScrollView>
       </View>
     </SafeAreaView>
   );
 };
 
-export default WithdrawalSuccessfulScreen;
-
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
   container: {
     flex: 1,
-    backgroundColor: "#F8F8FB",
+    backgroundColor: '#FFFFFF',
+    paddingTop: 70,
+    paddingBottom: 30,
   },
-
-  content: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingHorizontal: 28,
-    paddingTop: 90,
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 40,
+    paddingBottom: 40,
+    alignItems: 'center',
   },
-
-  image: {
-    width: 310,
-    height: 220,
-    marginBottom: 45,
+  illustrationWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 30,
   },
-
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#4338CA",
-    marginBottom: 28,
-    textAlign: "center",
-  },
-
-  description: {
-    fontSize: 17,
-    color: "#3F3F46",
-    textAlign: "center",
-    lineHeight: 30,
-  },
-
-  button: {
-    width: "100%",
-    height: 58,
-    marginTop: 55,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-
-    backgroundColor: "#5B5FEF",
-  },
-
-  buttonText: {
-    color: "#fff",
-    fontWeight: "700",
+  successTitle: {
     fontSize: 20,
+    fontWeight: '700',
+    color: '#1F2937',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  successSubtitle: {
+    fontSize: 14,
+    color: '#4B5563',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 40,
+    paddingHorizontal: 10,
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  actionButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  actionTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
+
+export default WithdrawalSuccessfulScreen;

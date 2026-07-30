@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
+import { useTheme } from '../components/ThemeContext';
 
 const TAX_RATE = 0.1; // 10%
 
@@ -24,6 +25,7 @@ const CARDS = [
 ];
 
 export default function ElectricityBillingConfirmScreen({ route, navigation }) {
+  const { theme } = useTheme();
   const { company, meterNumber, amount } = route.params;
 
   const [selectedCard, setSelectedCard] = useState(CARDS[0]);
@@ -71,7 +73,7 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Amount</Text>
-            <Text style={styles.rowValueBlue}>₦{amount.toLocaleString()}</Text>
+            <Text style={[styles.rowValueBlue, { color: theme.primaryColor }]}>₦{amount.toLocaleString()}</Text>
           </View>
 
           <View style={styles.row}>
@@ -83,7 +85,7 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Tax</Text>
-            <Text style={styles.rowValueBlue}>₦{tax.toLocaleString()}</Text>
+            <Text style={[styles.rowValueBlue, { color: theme.primaryColor }]}>₦{tax.toLocaleString()}</Text>
           </View>
 
           <View style={styles.totalRow}>
@@ -105,7 +107,7 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
         {/* Pay the bill button */}
         <TouchableOpacity activeOpacity={0.85} onPress={handlePay}>
           <LinearGradient
-            colors={['#6D5EF5', '#2563EB']}
+            colors={theme.gradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.payButton}
@@ -208,7 +210,6 @@ const styles = StyleSheet.create({
   rowValueBlue: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2563EB',
   },
   dashedLine: {
     borderStyle: 'dashed',

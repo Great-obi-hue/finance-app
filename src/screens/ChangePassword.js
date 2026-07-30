@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingVi
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../components/ThemeContext';
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from 'expo-linear-gradient';
 
 
 const ChangePassword = ({ navigation }) => {
@@ -42,14 +43,24 @@ const ChangePassword = ({ navigation }) => {
           ))}
 
           <TouchableOpacity
-            style={[
-              styles.button,
-              { backgroundColor: isFormValid ? theme.primary : '#ccc' }
-            ]}
             disabled={!isFormValid}
             onPress={() => console.log('Password Changed!')}
+            style={styles.buttonWrapper}
           >
-            <Text style={styles.buttonText}>Change password</Text>
+            {isFormValid ? (
+              <LinearGradient
+                colors={theme.gradientColors}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.button}
+              >
+                <Text style={styles.buttonText}>Change password</Text>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.button, { backgroundColor: '#ccc' }]}>
+                <Text style={styles.buttonText}>Change password</Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -104,11 +115,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#FAFAFA'
   },
+  buttonWrapper: {
+    marginTop: 10,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
   button: {
     padding: 18,
     borderRadius: 18,
     alignItems: 'center',
-    marginTop: 10
+    justifyContent: 'center',
   },
   buttonText: {
     color: '#fff',

@@ -1,408 +1,411 @@
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  FlatList,
-  ScrollView,
-  Image,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
-const accounts = [
-  "1900 8988 5456",
-  "1900 8112 5222",
-  "4411 0000 1234",
-  "1900 8988 5456",
-  "1900 8988 5456",
+// Import SVG using your transformer setup
+import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.svg';
+
+const { width } = Dimensions.get('window');
+
+const amounts = ['$10', '$50', '$100', '$150', '$200', 'Other'];
+const accountOptions = [
+  '1900 8988 5456',
+  '1900 8112 5222',
+  '4411 0000 1234',
+  '1900 8988 5456',
+  '1900 8988 5456',
 ];
 
-const quickAmounts = [10, 50, 100, 150, 200];
-
 const WithdrawalScreen = ({ navigation }) => {
-  const [account, setAccount] = useState("");
-  const [phone, setPhone] = useState("");
-  const [amount, setAmount] = useState("");
-  const [selectedAmount, setSelectedAmount] = useState(null);
-  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [selectedAmount, setSelectedAmount] = useState('');
+  const [customAmount, setCustomAmount] = useState('');
+  const [isModalVisible, setIsModalVisible] = useState(false);
 
-  // TODO:
-  // Fetch user accounts from backend
+  const isOtherSelected = selectedAmount === 'Other';
 
-  // TODO:
-  // Fetch wallet/card balance from backend
-
-  const handleAmountSelect = (value) => {
-    setSelectedAmount(value);
-    setAmount(`$ ${value}`);
-  };
+  // Validation logic: Verify button active when account, phone, and an amount (either grid or custom input) are filled
+  const isFormValid = 
+    selectedAccount.trim().length > 0 && 
+    phoneNumber.trim().length > 0 && 
+    ((selectedAmount.length > 0 && !isOtherSelected) || (isOtherSelected && customAmount.trim().length > 0));
 
   const handleVerify = () => {
-    // TODO:
-    // Validate withdrawal request
-
-    // TODO:
-    // Submit withdrawal request to backend
-
-    navigation.navigate("WithdrawalSuccessful");
+    if (isFormValid) {
+      // Handle verification or next step navigation here
+    }
   };
 
-  const isFormValid =
-    account.trim() !== "" &&
-    phone.trim() !== "" &&
-    amount.trim() !== "";
-
   return (
-    <View style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* Header */}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.container}>
+        {/* Top Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Ionicons name="chevron-back" size={28} color="#333" />
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Ionicons name="chevron-back" size={24} color="#1F2937" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Withdraw</Text>
+        </View>
+
+        {/* Main Content ScrollView */}
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          
+          {/* Illustration SVG */}
+          <View style={styles.illustrationWrapper}>
+            <WithdrawIllustrationSvg width={200} height={140} />
+          </View>
+
+          {/* Choose Account / Card Dropdown Trigger */}
+          <TouchableOpacity 
+            style={styles.dropdownSelector} 
+            onPress={() => setIsModalVisible(true)}
+          >
+            <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText]}>
+              {selectedAccount ? selectedAccount : 'Choose account/ card'}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
 
-          <Text style={styles.title}>Withdraw</Text>
-        </View>
+          {/* Available Balance indicator if account is selected */}
+          {selectedAccount ? (
+            <Text style={styles.balanceText}>Available balance : 10,000$</Text>
+          ) : null}
 
-        {/* Illustration */}
-        <Image
-          source={require("../../assets/images/exchange.svg")}
-          style={styles.image}
-          resizeMode="contain"
-        />
-
-        {/* Account */}
-        <TouchableOpacity
-          style={styles.inputContainer}
-          onPress={() => setModalVisible(true)}
-        >
-          <Text
-            style={[
-              styles.inputText,
-              !account && { color: "#b0b0b0" },
-            ]}
-          >
-            {account || "Choose account / card"}
-          </Text>
-
-          <Ionicons
-            name="chevron-down"
-            size={22}
-            color="#888"
-          />
-        </TouchableOpacity>
-
-        {/* Balance */}
-        {account !== "" && (
-          <Text style={styles.balance}>
-            Available balance : 10,000$
-          </Text>
-        )}
-
-        {/* Phone */}
-        <TextInput
-          style={styles.input}
-          placeholder="Phone number"
-          placeholderTextColor="#aaa"
-          keyboardType="phone-pad"
-          value={phone}
-          onChangeText={setPhone}
-        />
-
-        {/* Amount Section */}
-        <Text style={styles.label}>Choose amount</Text>
-
-        {account === "" ? (
-          <View style={styles.amountGrid}>
-            {quickAmounts.map((item) => (
-              <TouchableOpacity
-                key={item}
-                style={[
-                  styles.amountBox,
-                  selectedAmount === item &&
-                    styles.selectedAmountBox,
-                ]}
-                onPress={() => handleAmountSelect(item)}
-              >
-                <Text
-                  style={[
-                    styles.amountText,
-                    selectedAmount === item &&
-                      styles.selectedAmountText,
-                  ]}
-                >
-                  ${item}
-                </Text>
-              </TouchableOpacity>
-            ))}
-
-            <TouchableOpacity
-              style={styles.amountBox}
-              onPress={() => {
-                setSelectedAmount("other");
-                setAmount("");
-              }}
-            >
-              <Text style={styles.amountText}>Other</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
+          {/* Phone Number Input */}
           <TextInput
             style={styles.input}
-            placeholder="Amount"
-            placeholderTextColor="#aaa"
-            keyboardType="numeric"
-            value={amount}
-            onChangeText={setAmount}
+            placeholder="Phone number"
+            placeholderTextColor="#9CA3AF"
+            value={phoneNumber}
+            onChangeText={setPhoneNumber}
+            keyboardType="phone-pad"
           />
-        )}
 
-        {/* Verify Button */}
-        <TouchableOpacity
-          disabled={!isFormValid}
-          onPress={handleVerify}
-          style={[
-            styles.verifyButton,
-            !isFormValid && styles.disabledButton,
-          ]}
-        >
-          <Text style={styles.verifyText}>Verify</Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      {/* Account Modal */}
-      <Modal
-        transparent
-        visible={modalVisible}
-        animationType="fade"
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <TouchableOpacity
-              style={styles.closeBtn}
-              onPress={() => setModalVisible(false)}
-            >
-              <Ionicons
-                name="close"
-                size={24}
-                color="#777"
+          {/* Choose Amount Section */}
+          <Text style={styles.sectionLabel}>Choose amount</Text>
+          
+          {isOtherSelected ? (
+            /* Custom Amount Input Field when 'Other' is clicked */
+            <View style={styles.customInputContainer}>
+              <TextInput
+                style={styles.input}
+                placeholder="Amount"
+                placeholderTextColor="#9CA3AF"
+                value={customAmount}
+                onChangeText={setCustomAmount}
+                keyboardType="numeric"
               />
-            </TouchableOpacity>
-
-            <Text style={styles.modalTitle}>
-              Choose account:
-            </Text>
-
-            <FlatList
-              data={accounts}
-              keyExtractor={(item, index) =>
-                index.toString()
-              }
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.accountRow}
-                  onPress={() => {
-                    setAccount(`VISA **** **** **** 1234`);
-                    setModalVisible(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.accountNumber,
-                      item === "4411 0000 1234" &&
-                        styles.activeAccount,
-                    ]}
+              <TouchableOpacity 
+                onPress={() => {
+                  setSelectedAmount('');
+                  setCustomAmount('');
+                }}
+                style={styles.backToGridButton}
+              >
+                <Text style={styles.backToGridText}>Choose from options</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            /* Amounts Grid */
+            <View style={styles.amountsGrid}>
+              {amounts.map((item) => {
+                const isSelected = selectedAmount === item;
+                return (
+                  <TouchableOpacity
+                    key={item}
+                    style={styles.amountButtonWrapper}
+                    onPress={() => setSelectedAmount(item)}
                   >
-                    {item}
-                  </Text>
+                    {isSelected ? (
+                      <LinearGradient
+                        colors={['#4c669f', '#2563EB']}
+                        start={{ x: 0, y: 1 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.amountBoxActive}
+                      >
+                        <Text style={styles.amountTextActive}>{item}</Text>
+                      </LinearGradient>
+                    ) : (
+                      <View style={styles.amountBoxInactive}>
+                        <Text style={styles.amountTextInactive}>{item}</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
-                  {item === "4411 0000 1234" && (
-                    <Ionicons
-                      name="checkmark"
-                      size={22}
-                      color="#5C4CF6"
-                    />
-                  )}
+          {/* Verify Button with Dynamic Gradient & Activation Logic */}
+          <TouchableOpacity
+            disabled={!isFormValid}
+            onPress={handleVerify}
+            style={styles.buttonWrapper}
+          >
+            {isFormValid ? (
+              <LinearGradient
+                colors={['#4c669f', '#2563EB']}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.verifyButton}
+              >
+                <Text style={styles.verifyTextActive}>Verify</Text>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.verifyButton, styles.verifyButtonDisabled]}>
+                <Text style={styles.verifyTextDisabled}>Verify</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+        </ScrollView>
+
+        {/* Account Selection Modal */}
+        <Modal
+          visible={isModalVisible}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setIsModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              
+              {/* Modal Header */}
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Choose account:</Text>
+                <TouchableOpacity onPress={() => setIsModalVisible(false)}>
+                  <Ionicons name="close" size={20} color="#6B7280" />
                 </TouchableOpacity>
-              )}
-            />
+              </View>
+
+              {/* Account Options List */}
+              {accountOptions.map((account, index) => {
+                const isSelected = selectedAccount === account;
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={styles.modalItem}
+                    onPress={() => {
+                      setSelectedAccount(account);
+                      setIsModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.modalItemText, isSelected && styles.modalItemTextSelected]}>
+                      {account}
+                    </Text>
+                    {isSelected && (
+                      <Ionicons name="checkmark" size={18} color="#4c669f" />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+
+            </View>
           </View>
-        </View>
-      </Modal>
-    </View>
+        </Modal>
+      </View>
+    </SafeAreaView>
   );
 };
 
-export default WithdrawalScreen;
-
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
   container: {
     flex: 1,
-    backgroundColor: "#F8F8FB",
+    backgroundColor: '#FFFFFF',
   },
-
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 30,
+  },
+  backButton: {
+    marginRight: 10,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
   scrollContent: {
-    paddingHorizontal: 25,
+    paddingHorizontal: 24,
+    paddingTop: 10,
     paddingBottom: 40,
   },
-
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 60,
-    marginBottom: 25,
+  illustrationWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
   },
-
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#333",
-    marginLeft: 10,
-  },
-
-  image: {
-    width: "100%",
-    height: 220,
-    marginBottom: 25,
-  },
-
-  inputContainer: {
-    height: 56,
+  dropdownSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F9FAFB',
     borderWidth: 1,
-    borderColor: "#D8D8D8",
-    borderRadius: 16,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
     paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#fff",
+    paddingVertical: 14,
+    marginBottom: 6,
+  },
+  dropdownText: {
+    fontSize: 14,
+    color: '#1F2937',
+  },
+  placeholderText: {
+    color: '#9CA3AF',
+  },
+  balanceText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4c669f',
     marginBottom: 12,
-  },
-
-  inputText: {
-    fontSize: 16,
-    color: "#333",
-  },
-
-  input: {
-    height: 56,
-    borderWidth: 1,
-    borderColor: "#D8D8D8",
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    backgroundColor: "#fff",
-    fontSize: 16,
-    color: "#333",
-    marginBottom: 20,
-  },
-
-  balance: {
-    color: "#4036D9",
-    fontWeight: "600",
-    marginBottom: 15,
     marginLeft: 4,
   },
-
-  label: {
-    color: "#8A8A8A",
-    fontWeight: "600",
-    marginBottom: 15,
+  input: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    color: '#1F2937',
+    marginBottom: 16,
   },
-
-  amountGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
+  sectionLabel: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginBottom: 10,
   },
-
-  amountBox: {
-    width: "30%",
-    height: 60,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 15,
+  amountsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 20,
   },
-
-  selectedAmountBox: {
-    backgroundColor: "#5C4CF6",
+  amountButtonWrapper: {
+    width: '31%',
+    marginBottom: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-
-  amountText: {
-    color: "#8A8A8A",
-    fontWeight: "700",
-    fontSize: 18,
+  amountBoxInactive: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  selectedAmountText: {
-    color: "#fff",
+  amountBoxActive: {
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
+  amountTextInactive: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  amountTextActive: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  customInputContainer: {
+    marginBottom: 20,
+  },
+  backToGridButton: {
+    alignSelf: 'flex-end',
+    marginTop: -8,
+    marginBottom: 8,
+  },
+  backToGridText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4c669f',
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
   verifyButton: {
-    marginTop: 40,
-    height: 58,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#5C4CF6",
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
   },
-
-  disabledButton: {
-    backgroundColor: "#E4E4EC",
+  verifyButtonDisabled: {
+    backgroundColor: '#F3F4F6',
   },
-
-  verifyText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 18,
+  verifyTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
-
+  verifyTextDisabled: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
   },
-
-  modalCard: {
-    width: "85%",
-    backgroundColor: "#fff",
+  modalContent: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
   },
-
-  closeBtn: {
-    alignSelf: "flex-end",
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
-
   modalTitle: {
-    textAlign: "center",
-    fontSize: 22,
-    fontWeight: "700",
-    marginBottom: 25,
-    color: "#444",
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1F2937',
   },
-
-  accountRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 14,
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
   },
-
-  accountNumber: {
-    fontSize: 18,
-    color: "#A5A5A5",
-    fontWeight: "600",
+  modalItemText: {
+    fontSize: 15,
+    color: '#6B7280',
+    fontWeight: '500',
   },
-
-  activeAccount: {
-    color: "#5C4CF6",
+  modalItemTextSelected: {
+    color: '#4c669f',
+    fontWeight: '700',
   },
 });
+
+export default WithdrawalScreen;

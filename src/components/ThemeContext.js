@@ -2,10 +2,10 @@ import React, { createContext, useState, useContext } from 'react';
 
 const lightTheme = {
   background: '#FFFFFF', 
-  text: '#1a1a1a',      
+  text: '#1a1a1a',       
   card: '#FFFFFF',
   border: '#f0f0f0',    
-  primary: '#4F46E5',   
+  gradientColors: ['#4c669f', '#2563EB'], 
 };
 
 const darkTheme = {
@@ -13,7 +13,7 @@ const darkTheme = {
   text: '#F2F2F2',       
   card: '#1E1E1E',       
   border: '#333333',    
-  primary: '#4F46E5',    
+  gradientColors: ['#4c669f', '#2563EB'], 
 };
 
 const ThemeContext = createContext();
