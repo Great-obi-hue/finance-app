@@ -9,6 +9,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import TransferSuccessImage from "../../assets/images/transferSuccess.svg";
+import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from "@react-navigation/native";
+
 
 export default function TransferSuccessScreen({ transferData, onClose, onNavigateHome }) {
     const [receiptVisible, setReceiptVisible] = useState(false);
@@ -18,108 +22,128 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
     const transactionId = transferData?.id || 'TXN-98420183';
     const date = transferData?.date || new Date().toLocaleDateString();
 
+    const navigation = useNavigation();
+
+
     return (
         <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle="dark-content" />
 
-        {/* Success Content */}
-        <View style={styles.content}>
-            {/* Animated/Celebration Checkmark Icon */}
-            <View style={styles.iconContainer}>
-            <View style={styles.checkCircle}>
-                <Ionicons name="checkmark" size={40} color="#FFFFFF" />
-            </View>
-            </View>
+            {/* Success Content */}
+            <View style={styles.content}>
 
-            {/* Success Message */}
-            <Text style={styles.successText}>
-            ${amount} has been{'\n'}sent to {recipientName}!
-            </Text>
-
-            {/* View Receipt Link */}
-            <TouchableOpacity 
-            style={styles.receiptButton} 
-            onPress={() => setReceiptVisible(true)}
-            >
-            <Text style={styles.receiptButtonText}>View receipt</Text>
-            </TouchableOpacity>
-
-            {/* Close Button */}
-            <TouchableOpacity 
-            style={styles.closeButton} 
-            onPress={onClose || onNavigateHome} 
-            activeOpacity={0.8}
-            >
-            <Text style={styles.closeButtonText}>Close</Text>
-            </TouchableOpacity>
-        </View>
-
-        {/* Receipt Modal */}
-        <Modal
-            animationType="slide"
-            transparent={true}
-            visible={receiptVisible}
-            onRequestClose={() => setReceiptVisible(false)}
-        >
-            <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-                {/* Modal Header */}
-                <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Transaction Receipt</Text>
-                <TouchableOpacity onPress={() => setReceiptVisible(false)}>
-                    <Feather name="x" size={24} color="#0F172A" />
-                </TouchableOpacity>
+                {/* Animated/Celebration Checkmark Icon */}
+                <View style={styles.iconContainer}>
+                    <TransferSuccessImage style={styles.successImage} />
                 </View>
 
-                {/* Receipt Card Body */}
-                <View style={styles.receiptCard}>
-                <MaterialCommunityIcons name="check-decagram" size={48} color="#6C5CE7" style={{ alignSelf: 'center', marginBottom: 8 }} />
-                <Text style={styles.receiptAmount}>${amount}.00</Text>
-                <Text style={styles.receiptStatus}>Completed</Text>
+                {/* Success Message */}
+                <Text style={styles.successText}>
+                    ${amount} has been{'\n'}sent to {recipientName}!
+                </Text>
 
-                <View style={styles.divider} />
-
-                <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Recipient</Text>
-                    <Text style={styles.receiptValue}>{recipientName}</Text>
-                </View>
-
-                <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Transaction ID</Text>
-                    <Text style={styles.receiptValue}>{transactionId}</Text>
-                </View>
-
-                <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Date & Time</Text>
-                    <Text style={styles.receiptValue}>{date}</Text>
-                </View>
-
-                <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Payment Method</Text>
-                    <Text style={styles.receiptValue}>Mastercard (••2236)</Text>
-                </View>
-
-                <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Transfer Fee</Text>
-                    <Text style={styles.receiptValue}>$0.00</Text>
-                </View>
-                </View>
-
-                {/* Done Button in Modal */}
-                <TouchableOpacity 
-                style={styles.modalCloseButton} 
-                onPress={() => setReceiptVisible(false)}
+                {/* View Receipt Link */}
+                <TouchableOpacity
+                    style={styles.receiptButton}
+                    onPress={() => setReceiptVisible(true)}
                 >
-                <Text style={styles.modalCloseButtonText}>Done</Text>
+                    <Text style={styles.receiptButtonText}>View receipt</Text>
+                </TouchableOpacity>
+
+                {/* Close Button */}
+                <TouchableOpacity
+                    style={styles.closeButton}
+                    onPress={() =>
+                        navigation.navigate("Tabs", {
+                            screen: "Home",
+                        })
+                    }
+                    activeOpacity={0.8}
+                >
+                    <LinearGradient
+                        colors={['#4c669f', '#2563EB']}
+                        start={{ x: 0, y: 1 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.actionButton}
+                    >
+                        <Text style={styles.closeButtonText}>Close</Text>
+                    </LinearGradient>
                 </TouchableOpacity>
             </View>
-            </View>
-        </Modal>
+
+            {/* Receipt Modal */}
+            <Modal
+                animationType="slide"
+                transparent={true}
+                visible={receiptVisible}
+                onRequestClose={() => setReceiptVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        {/* Modal Header */}
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Transaction Receipt</Text>
+                            <TouchableOpacity onPress={() => setReceiptVisible(false)}>
+                                <Feather name="x" size={24} color="#0F172A" />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Receipt Card Body */}
+                        <View style={styles.receiptCard}>
+                            <MaterialCommunityIcons name="check-decagram" size={48} color="#3721e0" style={{ alignSelf: 'center', marginBottom: 8 }} />
+                            <Text style={styles.receiptAmount}>${amount}.00</Text>
+                            <Text style={styles.receiptStatus}>Completed</Text>
+
+                            <View style={styles.divider} />
+
+                            <View style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>Recipient</Text>
+                                <Text style={styles.receiptValue}>{recipientName}</Text>
+                            </View>
+
+                            <View style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>Transaction ID</Text>
+                                <Text style={styles.receiptValue}>{transactionId}</Text>
+                            </View>
+
+                            <View style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>Date & Time</Text>
+                                <Text style={styles.receiptValue}>{date}</Text>
+                            </View>
+
+                            <View style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>Payment Method</Text>
+                                <Text style={styles.receiptValue}>Mastercard (••2236)</Text>
+                            </View>
+
+                            <View style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>Transfer Fee</Text>
+                                <Text style={styles.receiptValue}>$0.00</Text>
+                            </View>
+                        </View>
+
+                        {/* Done Button in Modal */}
+                        <TouchableOpacity
+                            style={styles.modalCloseButton}
+                            onPress={() => setReceiptVisible(false)}
+                        >
+                            <LinearGradient
+                                colors={['#4c669f', '#2563EB']}
+                                start={{ x: 0, y: 1 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.actionButton}
+                            >
+                                <Text style={styles.modalCloseButtonText}>Done</Text>
+                            </LinearGradient>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
-    }
+}
 
-    const styles = StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#FFFFFF',
@@ -136,18 +160,9 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
         alignItems: 'center',
         justifyContent: 'center',
     },
-    checkCircle: {
-        width: 80,
+    successImage: {
+        width: 90,
         height: 80,
-        borderRadius: 40,
-        backgroundColor: '#6C5CE7',
-        justifyContent: 'center',
-        alignItems: 'center',
-        elevation: 4,
-        shadowColor: '#6C5CE7',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
     },
     successText: {
         fontSize: 24,
@@ -162,17 +177,22 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
         paddingVertical: 10,
     },
     receiptButtonText: {
-        color: '#6C5CE7',
-        fontSize: 16,
-        fontWeight: '600',
+        paddingVertical: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 12,
+
     },
     closeButton: {
-        backgroundColor: '#6C5CE7',
         width: '100%',
-        height: 52,
-        borderRadius: 16,
-        justifyContent: 'center',
+        borderRadius: 12,
+        overflow: 'hidden',
+    },
+    actionButton: {
+        paddingVertical: 16,
         alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 12,
     },
     closeButtonText: {
         color: '#FFFFFF',
@@ -243,15 +263,19 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
         color: '#0F172A',
     },
     modalCloseButton: {
-        backgroundColor: '#6C5CE7',
-        height: 48,
-        borderRadius: 14,
-        justifyContent: 'center',
-        alignItems: 'center',
+        width: '100%',
+        borderRadius: 12,
+        overflow: 'hidden',
     },
     modalCloseButtonText: {
         color: '#FFFFFF',
         fontSize: 15,
         fontWeight: '600',
+    },
+    actionButton: {
+        paddingVertical: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 12,
     },
 });
