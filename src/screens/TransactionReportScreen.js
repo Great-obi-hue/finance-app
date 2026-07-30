@@ -13,11 +13,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { fetchTransactionReport } from '../services/financeService';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from "@react-navigation/native";
+
 
 const { width } = Dimensions.get('window');
 
 // Date Formatter Helper for Section Header
-    const formatSectionDate = (dateString) => {
+const formatSectionDate = (dateString) => {
     const transactionDate = new Date(dateString);
     const now = new Date();
 
@@ -35,21 +38,21 @@ const { width } = Dimensions.get('window');
         return 'Yesterday';
     } else {
         return transactionDate.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
         });
     }
-    };
+};
 
-    // Groups raw transactions by date section
-    const groupTransactionsByDate = (rawTransactions) => {
+// Groups raw transactions by date section
+const groupTransactionsByDate = (rawTransactions) => {
     const groups = {};
 
     rawTransactions.forEach((item) => {
         const sectionTitle = formatSectionDate(item.createdAt);
         if (!groups[sectionTitle]) {
-        groups[sectionTitle] = [];
+            groups[sectionTitle] = [];
         }
         groups[sectionTitle].push(item);
     });
@@ -58,30 +61,34 @@ const { width } = Dimensions.get('window');
         title,
         data: groups[title],
     }));
-    };
+};
 
-    // Helper to convert string amounts like "- $280.00" or "$3,456.98" to a raw Float number
-    const parseAmount = (amountStr) => {
+
+
+// Helper to convert string amounts like "- $280.00" or "$3,456.98" to a raw Float number
+const parseAmount = (amountStr) => {
     if (typeof amountStr === 'number') return amountStr;
     if (!amountStr) return 0;
     const cleanStr = amountStr.replace(/[^0-9.-]+/g, '');
     return parseFloat(cleanStr) || 0;
-    };
+};
 
-    export default function TransactionReportScreen({ onBack, onNavigateHome }) {
+export default function TransactionReportScreen({ onBack, onNavigateHome }) {
     const [activeTab, setActiveTab] = useState('analytics'); // 'analytics' or 'history'
     const [rawTransactions, setRawTransactions] = useState([]);
     const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
+    const navigation = useNavigation();
+
 
     useEffect(() => {
         async function loadReport() {
-        setLoading(true);
-        const data = await fetchTransactionReport();
-        const validData = data || [];
-        setRawTransactions(validData);
-        setSections(groupTransactionsByDate(validData));
-        setLoading(false);
+            setLoading(true);
+            const data = await fetchTransactionReport();
+            const validData = data || [];
+            setRawTransactions(validData);
+            setSections(groupTransactionsByDate(validData));
+            setLoading(false);
         }
         loadReport();
     }, []);
@@ -102,64 +109,66 @@ const { width } = Dimensions.get('window');
         const currentMonthIdx = new Date().getMonth();
         const last6MonthsIndices = [];
         for (let i = 5; i >= 0; i--) {
-        const idx = (currentMonthIdx - i + 12) % 12;
-        last6MonthsIndices.push(idx);
-        monthlySpendingMap[months[idx]] = 0;
+            const idx = (currentMonthIdx - i + 12) % 12;
+            last6MonthsIndices.push(idx);
+            monthlySpendingMap[months[idx]] = 0;
         }
 
         rawTransactions.forEach((item) => {
-        const numAmount = parseAmount(item.amount);
-        const itemDate = item.createdAt ? new Date(item.createdAt) : new Date();
+            const numAmount = parseAmount(item.amount);
+            const itemDate = item.createdAt ? new Date(item.createdAt) : new Date();
 
-        if (item.isExpense) {
-            moneyOut += numAmount;
+            if (item.isExpense) {
+                moneyOut += numAmount;
 
-            // Group expense into monthly chart
-            const monthLabel = months[itemDate.getMonth()];
-            if (monthlySpendingMap[monthLabel] !== undefined) {
-            monthlySpendingMap[monthLabel] += numAmount;
+                // Group expense into monthly chart
+                const monthLabel = months[itemDate.getMonth()];
+                if (monthlySpendingMap[monthLabel] !== undefined) {
+                    monthlySpendingMap[monthLabel] += numAmount;
+                }
+            } else {
+                moneyIn += numAmount;
             }
-        } else {
-            moneyIn += numAmount;
-        }
         });
 
         // Find max value in monthly spending to calculate responsive bar height %
         const maxSpending = Math.max(...Object.values(monthlySpendingMap), 100);
 
         const chartData = last6MonthsIndices.map((mIdx) => {
-        const monthKey = months[mIdx];
-        const spentAmount = monthlySpendingMap[monthKey] || 0;
-        const heightPercent = Math.min(Math.round((spentAmount / maxSpending) * 100), 100);
-        return {
-            month: monthKey,
-            amount: spentAmount,
-            heightPercent: Math.max(heightPercent, 5), // Keep a minimal 5% bar visibility
-        };
+            const monthKey = months[mIdx];
+            const spentAmount = monthlySpendingMap[monthKey] || 0;
+            const heightPercent = Math.min(Math.round((spentAmount / maxSpending) * 100), 100);
+            return {
+                month: monthKey,
+                amount: spentAmount,
+                heightPercent: Math.max(heightPercent, 5), // Keep a minimal 5% bar visibility
+            };
         });
 
         return {
-        moneyIn,
-        moneyOut,
-        chartData,
-        maxAxisValue: Math.ceil(maxSpending / 100) * 100, // Dynamic Y-Axis upper bound rounded to hundreds
+            moneyIn,
+            moneyOut,
+            chartData,
+            maxAxisValue: Math.ceil(maxSpending / 100) * 100, // Dynamic Y-Axis upper bound rounded to hundreds
         };
     }, [rawTransactions]);
 
     const renderItem = ({ item }) => (
         <View style={styles.transactionCard}>
-        <View style={styles.leftRow}>
-            <View style={[styles.iconContainer, { backgroundColor: item.iconBg || '#6C5CE7' }]}>
-            <Ionicons name={item.icon || 'card-outline'} size={20} color="#FFFFFF" />
+            <View style={styles.leftRow}>
+                <View style={[styles.iconContainer, { backgroundColor: item.iconBg || '#6C5CE7' }]}>
+                    <Ionicons name={item.icon || 'card-outline'} size={20} color="#FFFFFF" />
+                </View>
+                <View style={styles.textContainer}>
+                    <Text style={styles.transactionTitle}> {item.type === "transfer"
+                        ? item.recipientName
+                        : item.title}</Text>
+                    {item.status ? <Text style={styles.transactionStatus}>{item.status}</Text> : null}
+                </View>
             </View>
-            <View style={styles.textContainer}>
-            <Text style={styles.transactionTitle}>{item.title}</Text>
-            {item.status ? <Text style={styles.transactionStatus}>{item.status}</Text> : null}
-            </View>
-        </View>
-        <Text style={[styles.amountText, item.isExpense ? styles.expenseText : styles.incomeText]}>
-            {item.amount}
-        </Text>
+            <Text style={[styles.amountText, item.isExpense ? styles.expenseText : styles.incomeText]}>
+                {item.amount}
+            </Text>
         </View>
     );
 
@@ -169,160 +178,169 @@ const { width } = Dimensions.get('window');
 
     return (
         <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle="dark-content" />
 
-        {/* Header */}
-        <View style={styles.header}>
-            <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <Ionicons name="chevron-back" size={24} color="#0F172A" />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Transaction report</Text>
-            <View style={{ width: 24 }} />
-        </View>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()}>
+                    <Ionicons
+                        name="chevron-back"
+                        size={28}
+                        color="#000" />
+                </TouchableOpacity>
 
-        {/* Tab Switcher */}
-        <View style={styles.tabContainer}>
-            <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'analytics' && styles.activeTabButton]}
-            onPress={() => setActiveTab('analytics')}
-            >
-            <Text style={[styles.tabText, activeTab === 'analytics' && styles.activeTabText]}>
-                Analytics
-            </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'history' && styles.activeTabButton]}
-            onPress={() => setActiveTab('history')}
-            >
-            <Text style={[styles.tabText, activeTab === 'history' && styles.activeTabText]}>
-                History
-            </Text>
-            </TouchableOpacity>
-        </View>
-
-        {loading ? (
-            <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#6C5CE7" />
-            </View>
-        ) : activeTab === 'history' ? (
-            /* History Section List */
-            <SectionList
-            sections={sections}
-            keyExtractor={(item) => item.id}
-            renderItem={renderItem}
-            renderSectionHeader={renderSectionHeader}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
-            stickySectionHeadersEnabled={false}
-            />
-        ) : (
-            /* Dynamic Analytics View */
-            <ScrollView contentContainerStyle={styles.analyticsContent} showsVerticalScrollIndicator={false}>
-            {/* Summary Cards: Dynamic Money In & Money Out */}
-            <View style={styles.summaryRow}>
-                <View style={styles.moneyInCard}>
-                <Text style={styles.summaryLabel}>Money In</Text>
-                <View style={styles.summaryAmountRow}>
-                    <Text style={styles.summaryAmount}>
-                    + ${analyticsData.moneyIn.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </Text>
-                    <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
-                </View>
-                </View>
-
-                <View style={styles.moneyOutCard}>
-                <Text style={styles.summaryLabelLight}>Money Out</Text>
-                <View style={styles.summaryAmountRow}>
-                    <Text style={styles.summaryAmountLight}>
-                    - ${analyticsData.moneyOut.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </Text>
-                    <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
-                </View>
-                </View>
+                <Text style={styles.title}>
+                    Transaction report
+                </Text>
             </View>
 
-            {/* Dynamic Monthly Spending Bar Chart */}
-            <View style={styles.chartContainer}>
-                <Text style={styles.chartTitle}>Monthly Spending</Text>
+            {/* Tab Switcher */}
+            <View style={styles.tabContainer}>
+                <TouchableOpacity
+                    style={[styles.tabButton, activeTab === 'analytics' && styles.activeTabButton]}
+                    onPress={() => setActiveTab('analytics')}
+                >
+                    <Text style={[styles.tabText, activeTab === 'analytics' && styles.activeTabText]}>
+                        Analytics
+                    </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.tabButton, activeTab === 'history' && styles.activeTabButton]}
+                    onPress={() => setActiveTab('history')}
+                >
+                    <Text style={[styles.tabText, activeTab === 'history' && styles.activeTabText]}>
+                        History
+                    </Text>
+                </TouchableOpacity>
+            </View>
 
-                <View style={styles.chartBody}>
-                {/* Dynamic Y-Axis Guideline Labels */}
-                <View style={styles.yAxis}>
-                    <Text style={styles.axisLabel}>{analyticsData.maxAxisValue}</Text>
-                    <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.8)}</Text>
-                    <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.6)}</Text>
-                    <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.4)}</Text>
-                    <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.2)}</Text>
-                    <Text style={styles.axisLabel}>0</Text>
+            {loading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color="#6C5CE7" />
                 </View>
+            ) : activeTab === 'history' ? (
+                /* History Section List */
+                <SectionList
+                    sections={sections}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderItem}
+                    renderSectionHeader={renderSectionHeader}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.listContent}
+                    stickySectionHeadersEnabled={false}
+                />
+            ) : (
+                /* Dynamic Analytics View */
+                <ScrollView contentContainerStyle={styles.analyticsContent} showsVerticalScrollIndicator={false}>
+                    {/* Summary Cards: Dynamic Money In & Money Out */}
+                    <View style={styles.summaryRow}>
+                        <View style={styles.moneyInCard}>
+                            <Text style={styles.summaryLabel}>Money In</Text>
+                            <View style={styles.summaryAmountRow}>
+                                <Text style={styles.summaryAmount}>
+                                    + ${analyticsData.moneyIn.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </Text>
+                                <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
+                            </View>
+                        </View>
 
-                {/* Bars Area */}
-                <View style={styles.barsArea}>
-                    <View style={styles.gridLinesContainer}>
-                    <View style={styles.gridLine} />
-                    <View style={styles.gridLine} />
-                    <View style={styles.gridLine} />
-                    <View style={styles.gridLine} />
-                    <View style={styles.gridLine} />
-                    <View style={styles.gridLine} />
+                        <View style={styles.moneyOutCard}>
+                            <Text style={styles.summaryLabelLight}>Money Out</Text>
+                            <View style={styles.summaryAmountRow}>
+                                <Text style={styles.summaryAmountLight}>
+                                    - ${analyticsData.moneyOut.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </Text>
+                                <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
+                            </View>
+                        </View>
                     </View>
 
-                    <View style={styles.barsContainer}>
-                    {analyticsData.chartData.map((item, index) => (
-                        <View key={index} style={styles.barColumn}>
-                        <View style={styles.barBackground}>
-                            <View style={[styles.barFill, { height: `${item.heightPercent}%` }]} />
+                    {/* Dynamic Monthly Spending Bar Chart */}
+                    <View style={styles.chartContainer}>
+                        <Text style={styles.chartTitle}>Monthly Spending</Text>
+
+                        <View style={styles.chartBody}>
+                            {/* Dynamic Y-Axis Guideline Labels */}
+                            <View style={styles.yAxis}>
+                                <Text style={styles.axisLabel}>{analyticsData.maxAxisValue}</Text>
+                                <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.8)}</Text>
+                                <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.6)}</Text>
+                                <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.4)}</Text>
+                                <Text style={styles.axisLabel}>{Math.round(analyticsData.maxAxisValue * 0.2)}</Text>
+                                <Text style={styles.axisLabel}>0</Text>
+                            </View>
+
+                            {/* Bars Area */}
+                            <View style={styles.barsArea}>
+                                <View style={styles.gridLinesContainer}>
+                                    <View style={styles.gridLine} />
+                                    <View style={styles.gridLine} />
+                                    <View style={styles.gridLine} />
+                                    <View style={styles.gridLine} />
+                                    <View style={styles.gridLine} />
+                                    <View style={styles.gridLine} />
+                                </View>
+
+                                <View style={styles.barsContainer}>
+                                    {analyticsData.chartData.map((item, index) => (
+                                        <View key={index} style={styles.barColumn}>
+                                            <View style={styles.barBackground}>
+                                                <View style={[styles.barFill, { height: `${item.heightPercent}%` }]} />
+                                            </View>
+                                            <Text style={styles.xLabel}>{item.month}</Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
                         </View>
-                        <Text style={styles.xLabel}>{item.month}</Text>
-                        </View>
-                    ))}
                     </View>
-                </View>
-                </View>
-            </View>
 
-            {/* Dynamic Budget Status Cards */}
-            <View style={styles.budgetCardIn}>
-                <View>
-                <Text style={styles.budgetTitleIn}>In Budget</Text>
-                <Text style={styles.budgetSubtitleIn}>Shopping</Text>
-                </View>
-                <Text style={styles.budgetAmountIn}>$50.00/ $100.00</Text>
-            </View>
+                    {/* Dynamic Budget Status Cards */}
+                    <View>
+                        <LinearGradient
+                            colors={['#4c669f', '#2563EB']}
+                            start={{ x: 0, y: 1 }}
+                            end={{ x: 1, y: 0 }}
+                            style={styles.budgetCardIn}
+                        >
+                            <View>
+                                <Text style={styles.budgetTitleIn}>In Budget</Text>
+                                <Text style={styles.budgetSubtitleIn}>Shopping</Text>
+                            </View>
+                            <Text style={styles.budgetAmountIn}>$50.00/ $100.00</Text>
+                        </LinearGradient>
+                    </View>
 
-            <View style={styles.budgetCardOut}>
-                <View>
-                <Text style={styles.budgetTitleOut}>Out of Budget</Text>
-                <Text style={styles.budgetSubtitleOut}>Subscriptions</Text>
-                </View>
-                <Text style={styles.budgetAmountOut}>$150.00/ $100.00</Text>
-            </View>
-            </ScrollView>
-        )}
+                    <View style={styles.budgetCardOut}>
+                        <View>
+                            <Text style={styles.budgetTitleOut}>Out of Budget</Text>
+                            <Text style={styles.budgetSubtitleOut}>Subscriptions</Text>
+                        </View>
+                        <Text style={styles.budgetAmountOut}>$150.00/ $100.00</Text>
+                    </View>
+                </ScrollView>
+            )}
         </SafeAreaView>
     );
-    }
+}
 
-    const styles = StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
     header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        flexDirection: "row",
+        alignItems: "center",
         paddingHorizontal: 20,
-        paddingTop: 10,
-        paddingBottom: 8,
+        paddingTop: 65,
+        paddingBottom: 20,
     },
-    backButton: {
-        padding: 4,
-    },
-    headerTitle: {
-        fontSize: 22,
-        fontWeight: '700',
-        color: '#0F172A',
+    title: {
+        fontSize: 24,
+        fontWeight: "700",
+        color: "#000",
+        marginLeft: 10,
     },
     tabContainer: {
         flexDirection: 'row',
@@ -411,7 +429,7 @@ const { width } = Dimensions.get('window');
         color: '#FF4D6D',
     },
     incomeText: {
-        color: '#6C5CE7',
+        color: '#2f15f2',
     },
     analyticsContent: {
         paddingHorizontal: 20,
@@ -430,7 +448,7 @@ const { width } = Dimensions.get('window');
     },
     moneyOutCard: {
         width: '48%',
-        backgroundColor: '#6366F1',
+        backgroundColor: '#4c4ef0',
         borderRadius: 16,
         padding: 16,
     },
@@ -528,7 +546,7 @@ const { width } = Dimensions.get('window');
         fontWeight: '600',
     },
     budgetCardIn: {
-        backgroundColor: '#6366F1',
+        // backgroundColor: '#4649eb',
         borderRadius: 16,
         padding: 18,
         flexDirection: 'row',

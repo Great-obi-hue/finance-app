@@ -24,7 +24,7 @@ const CARDS = [
   { id: '3', label: '6011 4321 9087' },
 ];
 
-export default function WaterBillingConfirmScreen({ route, navigation }) {
+function WaterBillingConfirmScreen({ route, navigation }) {
   const { theme } = useTheme();
   const { waterBoard, billNumber, amount } = route.params;
 

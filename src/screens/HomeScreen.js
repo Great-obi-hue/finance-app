@@ -11,7 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { fetchUserData } from '../services/financeService';
 
-export default function HomeScreen({ onNavigate }) {
+export default function HomeScreen({ navigation })  {
     const [userData, setUserData] = useState({
         greetingName: null,
         cardHolder: null,
@@ -25,10 +25,12 @@ export default function HomeScreen({ onNavigate }) {
         setLoading(true);
         const data = await fetchUserData();
         if (data) {
-        setUserData(data);
+            setUserData(data);
         }
         setLoading(false);
     };
+
+
 
     useEffect(() => {
         loadData();
@@ -36,20 +38,19 @@ export default function HomeScreen({ onNavigate }) {
 
     // Quick action buttons list - updated action key for Report
     const actions = [
-        { id: '1', title: 'Account\nand Card', icon: 'wallet-outline', color: '#5B37B7', action: 'Account' },
+        { id: '1', title: 'Account\nand Card', icon: 'wallet-outline', color: '#3629B7', action: 'Account' },
         { id: '2', title: 'Transfer', icon: 'swap-horizontal', color: '#FF4267', action: 'Transfer' },
-        { id: '3', title: 'Withdraw', icon: 'cash-outline', color: '#007AFF', action: 'Withdraw' },
-        { id: '4', title: 'Mobile\nrecharge', icon: 'phone-portrait-outline', color: '#FFA800', action: 'Recharge' },
-        { id: '5', title: 'Pay the\nbill', icon: 'receipt-outline', color: '#20C997', action: 'Bill' },
-        { id: '6', title: 'Credit\ncard', icon: 'card-outline', color: '#FF6B00', action: 'CreditCard' },
-        { id: '7', title: 'Transaction\nreport', icon: 'newspaper-outline', color: '#5B37B7', action: 'TransactionReport' },
+        { id: '3', title: 'Withdraw', icon: 'cash-outline', color: '#0890FE', action: 'Withdrawal' },
+        { id: '4', title: 'Mobile\nrecharge', icon: 'phone-portrait-outline', color: '#F7A219', action: 'MobileRecharge' },
+        { id: '5', title: 'Pay the\nbill', icon: 'receipt-outline', color: '#52D5BA', action: 'PayBill' },
+        { id: '6', title: 'Credit\ncard', icon: 'card-outline', color: '#F37E00', action: 'Cards' },
+        { id: '7', title: 'Transaction\nreport', icon: 'newspaper-outline', color: '#3629B7', action: 'TransactionReport' },
     ];
-
-    const handleActionPress = (actionName) => {
-        if (onNavigate && actionName) {
-        onNavigate(actionName);
-        }
-    };
+const handleActionPress = (actionName) => {
+    if (actionName) {
+        navigation.navigate(actionName);
+    }
+};
 
     const handleHomeTap = () => {
         // If already on Home, trigger a fresh data reload
@@ -58,75 +59,76 @@ export default function HomeScreen({ onNavigate }) {
 
     return (
         <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            
-            {/* Dynamic Greeting */}
-            <View style={styles.header}>
-            <Text style={styles.greetingTitle}>Welcome,</Text>
-            <Text style={styles.greetingName}>
-                {loading ? '--' : (userData.greetingName ?? '--')}!
-            </Text>
-            </View>
+            <StatusBar barStyle="dark-content" />
+            <ScrollView contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}>
 
-            {/* Credit Card Container */}
-            <View style={styles.cardContainer}>
-            <View style={[styles.cardStack, styles.cardStackBottom]} />
-            <View style={[styles.cardStack, styles.cardStackMiddle]} />
-
-            <View style={styles.card}>
-                <View style={styles.cardDecorativeCircle} />
-
-                <View style={styles.cardHeader}>
-                <Text style={styles.cardName}>
-                    {loading ? '--' : (userData.cardHolder ?? '--')}
-                </Text>
-                <Text style={styles.cardTier}>
-                    {loading ? '--' : (userData.tier ?? '--')}
-                </Text>
-                </View>
-
-                <View style={styles.cardFooter}>
-                <View>
-                    <Text style={styles.cardNumber}>
-                    {loading ? '•••• •••• •••• ••••' : (userData.cardNumber ?? '•••• •••• •••• ••••')}
-                    </Text>
-                    <Text style={styles.cardBalance}>
-                    {loading
-                        ? '--'
-                        : userData.balance !== null
-                        ? `$${userData.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
-                        : '--'}
+                {/* Dynamic Greeting */}
+                <View style={styles.header}>
+                    <Text style={styles.greetingTitle}>Welcome,</Text>
+                    <Text style={styles.greetingName}>
+                        {loading ? 'Gega' : (userData.greetingName ?? '--')}
                     </Text>
                 </View>
-                <Text style={styles.visaText}>VISA</Text>
-                </View>
-            </View>
-            </View>
 
-            {/* Quick Action Grid */}
-            <View style={styles.grid}>
-            {actions.map((item) => (
-                <TouchableOpacity
-                key={item.id}
-                style={styles.actionCard}
-                activeOpacity={0.7}
-                onPress={() => handleActionPress(item.action)}
-                >
-                <View style={styles.iconWrapper}>
-                    <Ionicons name={item.icon} size={28} color={item.color} />
-                </View>
-                <Text style={styles.actionTitle}>{item.title}</Text>
-                </TouchableOpacity>
-            ))}
-            </View>
+                {/* Credit Card Container */}
+                <View style={styles.cardContainer}>
+                    <View style={[styles.cardStack, styles.cardStackBottom]} />
+                    <View style={[styles.cardStack, styles.cardStackMiddle]} />
 
-        </ScrollView>
+                    <View style={styles.card}>
+                        <View style={styles.cardDecorativeCircle} />
+
+                        <View style={styles.cardHeader}>
+                            <Text style={styles.cardName}>
+                                {loading ? 'Gega Smith' : (userData.cardHolder ?? '--')}
+                            </Text>
+                            <Text style={styles.cardTier}>
+                                {loading ? '--' : (userData.tier ?? '--')}
+                            </Text>
+                        </View>
+
+                        <View style={styles.cardFooter}>
+                            <View>
+                                <Text style={styles.cardNumber}>
+                                    {loading ? '•••• •••• •••• ••••' : (userData.cardNumber ?? '•••• •••• •••• ••••')}
+                                </Text>
+                                <Text style={styles.cardBalance}>
+                                    {loading
+                                        ? '--'
+                                        : userData.balance !== null
+                                            ? `$${userData.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                                            : '--'}
+                                </Text>
+                            </View>
+                            <Text style={styles.visaText}>VISA</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Quick Action Grid */}
+                <View style={styles.grid}>
+                    {actions.map((item) => (
+                        <TouchableOpacity
+                            key={item.id}
+                            style={styles.actionCard}
+                            activeOpacity={0.7}
+                            onPress={() => handleActionPress(item.action)}
+                        >
+                            <View style={styles.iconWrapper}>
+                                <Ionicons name={item.icon} size={28} color={item.color} />
+                            </View>
+                            <Text style={styles.actionTitle}>{item.title}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+
+            </ScrollView>
         </SafeAreaView>
     );
-    }
+}
 
-    const styles = StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: '#FFFFFF',
@@ -137,7 +139,12 @@ export default function HomeScreen({ onNavigate }) {
         paddingBottom: 100,
     },
     header: {
-        marginBottom: 24,
+        // marginBottom: 24,
+        // flexDirection: "row",
+        // alignItems: "center",
+        paddingHorizontal: 10,
+        paddingTop: 40,
+        paddingBottom: 20,
     },
     greetingTitle: {
         fontSize: 28,
