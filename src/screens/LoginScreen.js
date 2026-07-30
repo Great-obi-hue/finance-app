@@ -1,115 +1,285 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity,
-   KeyboardAvoidingView, Platform } from 'react-native'
-import React from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
-import { Ionicons } from '@expo/vector-icons'
-import colors from '../constant/colors'
-import AvatarBadge from '../components/AvatarBadge'
-import BottomWave from '../components/BottomWave'
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
-const schema = yup.object({
-  email: yup.string().required('This field is required'),
-  password: yup.string().required('Password is required'),
-})
+// Import SVGs using your transformer setup
+import LockIllustrationSvg from '../../assets/images/lockIllustration.svg';
+import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
+
+const { width } = Dimensions.get('window');
 
 const LoginScreen = ({ navigation }) => {
-  const { control, handleSubmit, formState: { errors } } = useForm({
-    resolver: yupResolver(schema),
-    defaultValues: { email: '', password: '' },
-  })
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
-  const onSubmit = (data) => {
-    // TODO(backend): call auth/login with { email, password }
-    // then navigate to "Tabs" on success
-    console.log('Login form values', data)
-  }
+  // Validation logic: Button only active when both fields have text
+  const isFormValid = email.trim().length > 0 && password.trim().length > 0;
+
+  const handleSignIn = () => {
+    if (isFormValid) {
+      navigation.navigate('Home');
+    }
+  };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={colors.white} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Sign in</Text>
-      </View>
+    <View style={styles.container}>
+      {/* Background Gradient */}
+      <LinearGradient 
+        colors={['#4c669f', '#2563EB']} 
+        start={{ x: 0, y: 1 }} 
+        end={{ x: 1, y: 0 }}
+        style={StyleSheet.absoluteFillObject}
+      />
 
-      <View style={styles.card}>
-        <Text style={styles.title}>Welcome Back</Text>
-        <Text style={styles.subtitle}>Hello there, sign in to continue</Text>
-
-        <AvatarBadge iconName="lock-closed" />
-
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { onChange, value } }) => (
-            <TextInput
-              style={styles.input}
-              placeholder="Text Input"
-              placeholderTextColor={colors.textGray}
-              value={value}
-              onChangeText={onChange}
-              autoCapitalize="none"
-            />
-          )}
-        />
-        {errors.email && <Text style={styles.errorText}>{errors.email.message}</Text>}
-
-        <Controller
-          control={control}
-          name="password"
-          render={({ field: { onChange, value } }) => (
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor={colors.textGray}
-              value={value}
-              onChangeText={onChange}
-              secureTextEntry
-            />
-          )}
-        />
-        {errors.password && <Text style={styles.errorText}>{errors.password.message}</Text>}
-
-        <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-          <Text style={styles.forgotText}>Forgot your password?</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.signInButton} onPress={handleSubmit(onSubmit)}>
-          <Text style={styles.signInButtonText}>Sign in</Text>
-        </TouchableOpacity>
-
-        <View style={styles.footerRow}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-            <Text style={styles.footerLink}>Sign Up</Text>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        {/* Top Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.navigate('Landing')} style={styles.backButton}>
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
+          <Text style={styles.headerTitle}>Sign In</Text>
         </View>
-      </View>
 
-      <BottomWave />
-    </KeyboardAvoidingView>
-  )
-}
+        {/* White Card Container Layer stretching full height */}
+        <View style={styles.cardContainer}>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            
+            {/* Welcome Text */}
+            <Text style={styles.welcomeTitle}>Welcome Back</Text>
+            <Text style={styles.welcomeSubtitle}>Hello there, sign in to continue</Text>
+
+            {/* Central Lock/Dots Illustration SVG */}
+            <View style={styles.illustrationWrapper}>
+              <LockIllustrationSvg width={140} height={120} />
+            </View>
+
+            {/* Form Inputs */}
+            <View style={styles.formContainer}>
+              <TextInput
+                style={styles.input}
+                placeholder="Text input"
+                placeholderTextColor="#9CA3AF"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+              />
+
+              <View style={styles.passwordContainer}>
+                <TextInput
+                  style={styles.passwordInput}
+                  placeholder="Password"
+                  placeholderTextColor="#9CA3AF"
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <Ionicons 
+                    name={showPassword ? "eye-outline" : "eye-off-outline"} 
+                    size={20} 
+                    color="#9CA3AF" 
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity style={styles.forgotContainer} onPress={() => navigation.navigate('ForgotPassword')}>
+                <Text style={styles.forgotText}>Forgot your password ?</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Sign In Button with Dynamic Gradient & Activation Logic */}
+            <TouchableOpacity
+              disabled={!isFormValid}
+              onPress={handleSignIn}
+              style={styles.buttonWrapper}
+            >
+              {isFormValid ? (
+                <LinearGradient
+                  colors={['#4c669f', '#2563EB']}
+                  start={{ x: 0, y: 1 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.signInButton}
+                >
+                  <Text style={styles.signInTextActive}>Sign In</Text>
+                </LinearGradient>
+              ) : (
+                <View style={[styles.signInButton, styles.signInButtonDisabled]}>
+                  <Text style={styles.signInTextDisabled}>Sign In</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            {/* Footer Navigation */}
+            <View style={styles.footerContainer}>
+              <Text style={styles.footerText}>Don't have an account ? </Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+                <Text style={styles.signUpText}>Sign Up</Text>
+              </TouchableOpacity>
+            </View>
+
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+
+      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      <View style={styles.bottomWaveContainer} pointerEvents="none">
+        <BottomWavesSvg 
+          width={width} 
+          height={130} 
+          preserveAspectRatio="none"
+        />
+      </View>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.white },
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.gradientEnd, paddingTop: 60, paddingBottom: 90, paddingHorizontal: 20 },
-  backButton: { marginRight: 12 },
-  headerTitle: { color: colors.white, fontSize: 18, fontWeight: '600' },
-  card: { flex: 1, marginTop: -60, backgroundColor: colors.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 24, paddingTop: 30 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.textDark },
-  subtitle: { fontSize: 13, color: colors.textGray, marginTop: 4 },
-  input: { backgroundColor: colors.inputBg, borderRadius: 10, borderWidth: 1, borderColor: colors.inputBorder, paddingHorizontal: 16, paddingVertical: 14, marginTop: 14, color: colors.textDark },
-  errorText: { color: colors.accentCoral, fontSize: 12, marginTop: 4 },
-  forgotText: { color: colors.textGray, fontSize: 12, textAlign: 'right', marginTop: 10 },
-  signInButton: { backgroundColor: colors.primaryLight, borderRadius: 10, paddingVertical: 16, alignItems: 'center', marginTop: 20 },
-  signInButtonText: { color: colors.white, fontSize: 16, fontWeight: '600' },
-  footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  footerText: { color: colors.textGray, fontSize: 13 },
-  footerLink: { color: colors.primaryLight, fontSize: 13, fontWeight: '600' },
-})
+  container: {
+    flex: 1,
+    backgroundColor: '#2563EB',
+  },
+  bottomWaveContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+  },
+  safeArea: {
+    flex: 1,
+    zIndex: 2,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 45,
+    paddingBottom: 25,
+  },
+  backButton: {
+    marginRight: 10,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  cardContainer: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    marginTop: 5,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 90, // Generous padding so the scroll content clears the absolute bottom wave
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  welcomeSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 10,
+  },
+  illustrationWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 4,
+  },
+  formContainer: {
+    marginBottom: 15,
+  },
+  input: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    color: '#1F2937',
+    marginBottom: 14,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 6,
+  },
+  passwordInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1F2937',
+    padding: 0,
+  },
+  forgotContainer: {
+    alignItems: 'flex-end',
+    marginTop: 2,
+  },
+  forgotText: {
+    fontSize: 13,
+    color: '#9CA3AF',
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 6,
+  },
+  signInButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  signInButtonDisabled: {
+    backgroundColor: '#F3F4F6',
+  },
+  signInTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  signInTextDisabled: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  footerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 15,
+  },
+  footerText: {
+    fontSize: 13,
+    color: '#6B7280',
+  },
+  signUpText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+});
 
-export default LoginScreen
+export default LoginScreen;
