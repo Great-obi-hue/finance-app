@@ -13,7 +13,7 @@ import { useTheme } from '../components/ThemeContext';
 // Adjust this path to wherever "Illustration 2.svg" actually lives in your assets folder
 import SuccessIllustration from '../../assets/icons/Illustration 2.svg';
 
-export default function InternetBillingSuccessfulScreen({ navigation }) {
+export default function ElectricityBillingSuccessfulScreen({ navigation }) {
   const { theme } = useTheme();
 
   const handleConfirm = () => {
