@@ -1,240 +1,169 @@
-import React from "react";
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
-import {
-  View,
-  Text,
-  StyleSheet,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+// Import SVGs using your transformer setup
+// TODO: Replace with your actual success illustration asset path
+import SuccessIllustrationSvg from '../../assets/images/successIllustration.svg';
+import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
 
+const { width } = Dimensions.get('window');
 
-import AuthHeader from "../components/AuthHeader";
-import AuthCard from "../components/AuthCard";
-import GradientButton from "../components/GradientButton";
-
-
-import { Ionicons } from "@expo/vector-icons";
-
-import COLORS from "../constant/colors";
-
-
-
-const ChangePasswordSuccessfulScreen = ({
-  navigation,
-}) => {
-
-
-
-  const handleContinue = () => {
-
-
-    /*
-      BACKEND PLACEHOLDER
-
-      Possible future action:
-
-      - Clear reset session
-      - Redirect user to login/home
-
-    */
-
-
-
-    navigation.navigate(
-      "Login"
-    );
-
+const ChangePasswordSuccessfulScreen = ({ navigation }) => {
+  const handleOk = () => {
+    // Navigate back to Login screen
+    navigation.navigate('Login');
   };
 
-
-
-
-
   return (
-
-    <SafeAreaView
-      style={styles.container}
-    >
-
-
-
-      <AuthHeader
-
-        title="Successful"
-
-        showBackButton={false}
-
+    <View style={styles.container}>
+      {/* Background Gradient */}
+      <LinearGradient 
+        colors={['#4c669f', '#2563EB']} 
+        start={{ x: 0, y: 1 }} 
+        end={{ x: 1, y: 0 }}
+        style={StyleSheet.absoluteFillObject}
       />
 
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        {/* Top Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
 
+        {/* White Card Container Layer */}
+        <View style={styles.cardContainer}>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            
+            {/* Success Illustration SVG Placeholder */}
+            <View style={styles.illustrationWrapper}>
+              <SuccessIllustrationSvg width={220} height={180} />
+            </View>
 
+            {/* Success Title */}
+            <Text style={styles.successTitle}>Change password successfully!</Text>
 
+            {/* Success Subtext */}
+            <Text style={styles.successSubtitle}>
+              You have successfully change password. Please use the new password when Sign in.
+            </Text>
 
-      <View
-        style={styles.content}
-      >
+            {/* OK Button with Dynamic Gradient */}
+            <TouchableOpacity
+              onPress={handleOk}
+              style={styles.buttonWrapper}
+            >
+              <LinearGradient
+                colors={['#4c669f', '#2563EB']}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.actionButton}
+              >
+                <Text style={styles.actionTextActive}>Ok</Text>
+              </LinearGradient>
+            </TouchableOpacity>
 
+          </ScrollView>
+        </View>
+      </SafeAreaView>
 
-
-        <AuthCard>
-
-
-
-          <View
-            style={styles.iconContainer}
-          >
-
-
-            <Ionicons
-
-              name="checkmark-circle"
-
-              size={90}
-
-              color={COLORS.success}
-
-            />
-
-
-          </View>
-
-
-
-
-
-          <Text
-            style={styles.title}
-          >
-
-            Password Changed!
-
-          </Text>
-
-
-
-
-
-          <Text
-            style={styles.description}
-          >
-
-            Your password has been changed
-            successfully.
-
-          </Text>
-
-
-
-
-
-
-
-          <GradientButton
-
-
-            title="Continue"
-
-
-            onPress={handleContinue}
-
-
-          />
-
-
-
-
-        </AuthCard>
-
-
-
-
-
+      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      <View style={styles.bottomWaveContainer} pointerEvents="none">
+        <BottomWavesSvg 
+          width={width} 
+          height={130} 
+          preserveAspectRatio="none"
+        />
       </View>
-
-
-
-
-
-    </SafeAreaView>
-
+    </View>
   );
-
 };
 
-
-
-
-
 const styles = StyleSheet.create({
-
-
-
   container: {
-
-    flex:1,
-
-    backgroundColor:
-      COLORS.background,
-
+    flex: 1,
+    backgroundColor: '#2563EB',
   },
-
-
-
-  content: {
-
-    flex:1,
-
-    justifyContent:"center",
-
-    paddingHorizontal:20,
-
+  bottomWaveContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
   },
-
-
-
-  iconContainer: {
-
-    alignItems:"center",
-
-    marginBottom:25,
-
+  safeArea: {
+    flex: 1,
+    zIndex: 2,
   },
-
-
-
-  title: {
-
-    fontSize:24,
-
-    fontWeight:"700",
-
-    color:COLORS.text,
-
-    textAlign:"center",
-
-    marginBottom:12,
-
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 15,
   },
-
-
-
-  description: {
-
-    fontSize:15,
-
-    color:COLORS.textLight,
-
-    textAlign:"center",
-
-    lineHeight:22,
-
-    marginBottom:30,
-
+  backButton: {
+    marginRight: 10,
   },
-
-
+  cardContainer: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    marginTop: 5,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 40,
+    paddingBottom: 90,
+    alignItems: 'center',
+  },
+  illustrationWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 30,
+  },
+  successTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1F2937',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  successSubtitle: {
+    fontSize: 14,
+    color: '#4B5563',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 35,
+    paddingHorizontal: 10,
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  actionButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  actionTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
 });
-
-
 
 export default ChangePasswordSuccessfulScreen;

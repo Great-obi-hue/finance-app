@@ -1,515 +1,520 @@
-import React, { useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
-  Image,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Modal, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../components/ThemeContext';
 
-const beneficiaries = [
-  {
-    id: 1,
-    name: "Emma",
-    image: require("../../assets/images/exchange.svg"),
-  },
-  {
-    id: 2,
-    name: "Justin",
-    image: require("../../assets/images/exchange.svg"),
-  },
+const accountOptions = [
+  '1900 8988 5456',
+  '1900 8112 5222',
+  '4411 0000 1234',
 ];
 
-const quickAmounts = [10, 20, 30];
+const initialBeneficiaries = [
+  { id: '1', name: 'Emma', image: "https://picsum.photos/200" },
+  { id: '2', name: 'Justin', image: "https://picsum.photos/200" },
+  { id: '3', name: 'Sophia', image: "https://picsum.photos/200" },
+  { id: '4', name: 'Liam', image: "https://picsum.photos/200" },
+];
 
 const MobileRechargeScreen = ({ navigation }) => {
-  const [account, setAccount] = useState(
-    "VISA **** **** **** 1234"
-  );
+  const { theme } = useTheme();
 
-  const [phone, setPhone] = useState("");
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [amount, setAmount] = useState('');
+  
+  const [isAccountModalVisible, setIsAccountModalVisible] = useState(false);
+  const [isAddModalVisible, setIsAddModalVisible] = useState(false);
+  const [isFindModalVisible, setIsFindModalVisible] = useState(false);
 
-  const [selectedAmount, setSelectedAmount] =
-    useState(null);
+  const [beneficiaries, setBeneficiaries] = useState(initialBeneficiaries);
+  const [selectedBeneficiary, setSelectedBeneficiary] = useState(null);
 
-  const [beneficiary, setBeneficiary] =
-    useState(null);
+  const [newName, setNewName] = useState('');
 
-  // ============================================
-  // TODO:
-  // Backend Placeholder
-  //
-  // Fetch linked cards/accounts
-  //
-  // Example:
-  // const accounts = await api.getAccounts();
-  // ============================================
+  const isFormValid = selectedAccount.trim().length > 0 && phoneNumber.trim().length > 0 && amount.trim().length > 0;
 
-  // ============================================
-  // TODO:
-  // Backend Placeholder
-  //
-  // Fetch user's wallet balance
-  // ============================================
-
-  // ============================================
-  // TODO:
-  // Backend Placeholder
-  //
-  // Fetch beneficiary list
-  // ============================================
-
-  const amount = useMemo(() => {
-    if (!selectedAmount) return "";
-    return `$${selectedAmount}`;
-  }, [selectedAmount]);
-
-  const isValid =
-    account &&
-    phone.trim() !== "" &&
-    selectedAmount !== null;
-
-  const handleConfirm = () => {
-    // ============================================
-    // TODO:
-    // Backend Placeholder
-    //
-    // Validate recharge
-    //
-    // Submit recharge request
-    //
-    // ============================================
-
-    navigation.navigate("MobileConfirm", {
-      account,
-      phone,
-      amount,
-      beneficiary,
-    });
+  const handleAddBeneficiary = () => {
+    if (newName.trim()) {
+      const newEntry = {
+        id: Date.now().toString(),
+        name: newName.trim(),
+        image: "https://picsum.photos/200", // Fallback placeholder
+      };
+      setBeneficiaries([newEntry, ...beneficiaries]);
+      setNewName('');
+      setIsAddModalVisible(false);
+    }
   };
 
+  const displayedBeneficiaries = beneficiaries.slice(0, 2);
+
   return (
-    <View style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        
         {/* Header */}
-
         <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons
-              name="chevron-back"
-              size={28}
-              color="#333"
-            />
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <Ionicons name="chevron-back" size={24} color={theme.text} />
           </TouchableOpacity>
-
-          <Text style={styles.title}>
-            Mobile prepaid
-          </Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Mobile prepaid</Text>
         </View>
 
-        {/* Account */}
-
-        <Text style={styles.label}>
-          Choose account/ card
-        </Text>
-
-        <TouchableOpacity
-          style={styles.input}
-        >
-          <Text style={styles.inputValue}>
-            {account}
-          </Text>
-
-          <Ionicons
-            name="chevron-down"
-            size={20}
-            color="#888"
-          />
-        </TouchableOpacity>
-
-        <Text style={styles.balance}>
-          Available balance : 10,000$
-        </Text>
-
-        {/* Directory */}
-
-        <View style={styles.directoryHeader}>
-          <Text style={styles.directoryText}>
-            Directory
-          </Text>
-
-          <TouchableOpacity>
-            <Text style={styles.findText}>
-              Find beneficiary
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          
+          {/* Account/Card Dropdown Trigger */}
+          <TouchableOpacity 
+            style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]} 
+            onPress={() => setIsAccountModalVisible(true)}
+          >
+            <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText, { color: selectedAccount ? theme.text : '#9CA3AF' }]}>
+              {selectedAccount ? selectedAccount : 'Choose account / card'}
             </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.cardsRow}>
-          <TouchableOpacity
-            style={styles.addCard}
-          >
-            <Ionicons
-              name="add"
-              size={36}
-              color="#D4D4D8"
-            />
+            <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
 
-          {beneficiaries.map((item) => {
-            const selected =
-              beneficiary === item.id;
+          {/* Directory Section */}
+          <View style={styles.directoryHeader}>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>Directory</Text>
+            <TouchableOpacity onPress={() => setIsFindModalVisible(true)}>
+              <Text style={styles.findBeneficiaryText}>Find beneficiary</Text>
+            </TouchableOpacity>
+          </View>
 
-            return (
-              <TouchableOpacity
-                key={item.id}
-                onPress={() =>
-                  setBeneficiary(item.id)
-                }
-                style={[
-                  styles.personCard,
-                  selected &&
-                    styles.selectedPersonCard,
-                ]}
-              >
-                <Image
-                  source={item.image}
-                  style={styles.avatar}
-                />
+          <View style={styles.directoryRow}>
+            {/* Add Button Card */}
+            <TouchableOpacity 
+              style={[styles.directoryAddCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={() => setIsAddModalVisible(true)}
+            >
+              <View style={styles.plusIconContainer}>
+                <Ionicons name="add" size={24} color="#9CA3AF" />
+              </View>
+            </TouchableOpacity>
 
-                <Text
-                  style={[
-                    styles.personName,
-                    selected &&
-                      styles.selectedPersonName,
-                  ]}
-                >
-                  {item.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Phone */}
-
-        <Text style={styles.label}>
-          Phone number
-        </Text>
-
-        <TextInput
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-          placeholder="Phone number"
-          placeholderTextColor="#B5B5B5"
-          style={styles.phoneInput}
-        />
-
-        {/* Amount */}
-
-        <Text style={styles.label}>
-          Choose amount
-        </Text>
-
-        <View style={styles.amountRow}>
-          {quickAmounts.map((item) => {
-            const active =
-              selectedAmount === item;
-
-            return (
-              <TouchableOpacity
-                key={item}
-                onPress={() =>
-                  setSelectedAmount(item)
-                }
-                style={[
-                  styles.amountCard,
-                  active &&
-                    styles.activeAmountCard,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.amountText,
-                    active &&
-                      styles.activeAmountText,
-                  ]}
-                >
-                  ${item}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
+            {/* Render up to 2 Beneficiaries */}
+            {displayedBeneficiaries.map((item) => {
+              const isSelected = selectedBeneficiary?.id === item.id;
+              return (
                 <TouchableOpacity
-          style={styles.otherAmountCard}
-          onPress={() => setSelectedAmount("Other")}
-        >
-          <Text
-            style={[
-              styles.amountText,
-              selectedAmount === "Other" &&
-                styles.activeAmountText,
-            ]}
+                  key={item.id}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    setSelectedBeneficiary(item);
+                    setPhoneNumber('1900-' + item.id + '000'); // Sample autofill behavior on selection
+                  }}
+                  style={[styles.directoryCardWrapper, { borderColor: theme.border }]}
+                >
+                  {isSelected ? (
+                    <LinearGradient
+                      colors={theme.gradientColors}
+                      start={{ x: 0, y: 1 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.directoryCardActive}
+                    >
+                      <Image source={{ uri: item.image }} style={styles.avatar} />
+                      <Text style={[styles.avatarName, styles.avatarNameActive]} numberOfLines={1}>{item.name}</Text>
+                    </LinearGradient>
+                  ) : (
+                    <View style={[styles.directoryCardInactive, { backgroundColor: theme.card }]}>
+                      <Image source={{ uri: item.image }} style={styles.avatar} />
+                      <Text style={[styles.avatarName, { color: theme.text }]} numberOfLines={1}>{item.name}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Phone Number Input */}
+          <Text style={[styles.sectionLabel, { color: theme.text, marginTop: 10 }]}>Phone number</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+            placeholder="Phone number"
+            placeholderTextColor="#9CA3AF"
+            value={phoneNumber}
+            onChangeText={setPhoneNumber}
+            keyboardType="phone-pad"
+          />
+
+          {/* Choose Amount Input Field */}
+          <Text style={[styles.sectionLabel, { color: theme.text }]}>Choose amount</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+            placeholder="Enter amount"
+            placeholderTextColor="#9CA3AF"
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="numeric"
+          />
+
+          {/* Confirm Button */}
+          <TouchableOpacity
+            disabled={!isFormValid}
+            onPress={() => navigation.navigate('MobileConfirm', { account: selectedAccount, recipient: phoneNumber, initialAmount: amount })}
+            style={styles.buttonWrapper}
           >
-            Other
-          </Text>
-        </TouchableOpacity>
+            {isFormValid ? (
+              <LinearGradient
+                colors={theme.gradientColors}
+                start={{ x: 0, y: 1 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.confirmButton}
+              >
+                <Text style={styles.confirmTextActive}>Send</Text>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.confirmButton, styles.confirmButtonDisabled]}>
+                <Text style={styles.confirmTextDisabled}>Send</Text>
+              </View>
+            )}
+          </TouchableOpacity>
 
-      {/* Selected Amount */}
+        </ScrollView>
 
-      {selectedAmount !== null && (
-        <View style={styles.selectedAmountContainer}>
-          <Text style={styles.selectedAmountLabel}>
-            Selected Amount
-          </Text>
+        {/* Account Selection Modal */}
+        <Modal
+          visible={isAccountModalVisible}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setIsAccountModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Choose account:</Text>
+                <TouchableOpacity onPress={() => setIsAccountModalVisible(false)}>
+                  <Ionicons name="close" size={20} color={theme.text} />
+                </TouchableOpacity>
+              </View>
 
-          <Text style={styles.selectedAmountValue}>
-            {amount}
-          </Text>
-        </View>
-      )}
+              {accountOptions.map((account, index) => {
+                const isSelected = selectedAccount === account;
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={styles.modalItem}
+                    onPress={() => {
+                      setSelectedAccount(account);
+                      setIsAccountModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
+                      {account}
+                    </Text>
+                    {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </Modal>
 
-      {/* Confirm */}
+        {/* Add Person Modal */}
+        <Modal
+          visible={isAddModalVisible}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setIsAddModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Add Beneficiary</Text>
+                <TouchableOpacity onPress={() => setIsAddModalVisible(false)}>
+                  <Ionicons name="close" size={20} color={theme.text} />
+                </TouchableOpacity>
+              </View>
 
-      <TouchableOpacity
-        disabled={!isValid}
-        onPress={handleConfirm}
-        style={[
-          styles.confirmButton,
-          !isValid && styles.disabledButton,
-        ]}
-      >
-        <Text style={styles.confirmText}>
-          Confirm
-        </Text>
-      </TouchableOpacity>
-    </ScrollView>
-  </View>
-);
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text, marginTop: 10 }]}
+                placeholder="Enter name"
+                placeholderTextColor="#9CA3AF"
+                value={newName}
+                onChangeText={setNewName}
+              />
+
+              <TouchableOpacity style={styles.modalAddButtonWrapper} onPress={handleAddBeneficiary}>
+                <LinearGradient
+                  colors={theme.gradientColors}
+                  start={{ x: 0, y: 1 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.modalAddButton}
+                >
+                  <Text style={styles.modalAddButtonText}>Add</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Find Beneficiary Modal */}
+        <Modal
+          visible={isFindModalVisible}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setIsFindModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Select Beneficiary</Text>
+                <TouchableOpacity onPress={() => setIsFindModalVisible(false)}>
+                  <Ionicons name="close" size={20} color={theme.text} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={styles.beneficiaryListScroll} showsVerticalScrollIndicator={false}>
+                {beneficiaries.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.findModalItem, { borderBottomColor: theme.border }]}
+                    onPress={() => {
+                      setSelectedBeneficiary(item);
+                      setPhoneNumber('1900-' + item.id + '000');
+                      setIsFindModalVisible(false);
+                    }}
+                  >
+                    <Image source={{ uri: item.image }} style={styles.findModalAvatar} />
+                    <Text style={[styles.findModalName, { color: theme.text }]}>{item.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+      </View>
+    </SafeAreaView>
+  );
 };
 
-export default MobileRechargeScreen;
-
 const styles = StyleSheet.create({
-container:{
-flex:1,
-backgroundColor:"#F8F8FB"
-},
-
-content:{
-paddingHorizontal:24,
-paddingTop:60,
-paddingBottom:40
-},
-
-header:{
-flexDirection:"row",
-alignItems:"center",
-marginBottom:28
-},
-
-title:{
-fontSize:24,
-fontWeight:"700",
-marginLeft:12,
-color:"#333"
-},
-
-label:{
-fontSize:15,
-fontWeight:"600",
-marginBottom:10,
-marginTop:10,
-color:"#666"
-},
-
-input:{
-height:56,
-backgroundColor:"#fff",
-borderRadius:16,
-paddingHorizontal:18,
-flexDirection:"row",
-alignItems:"center",
-justifyContent:"space-between",
-borderWidth:1,
-borderColor:"#ECECEC"
-},
-
-inputValue:{
-fontSize:16,
-fontWeight:"600",
-color:"#333"
-},
-
-balance:{
-marginTop:12,
-marginBottom:20,
-color:"#5B5FEF",
-fontWeight:"600"
-},
-
-directoryHeader:{
-flexDirection:"row",
-justifyContent:"space-between",
-alignItems:"center",
-marginBottom:16
-},
-
-directoryText:{
-fontWeight:"700",
-fontSize:16,
-color:"#333"
-},
-
-findText:{
-fontSize:14,
-color:"#5B5FEF",
-fontWeight:"600"
-},
-
-cardsRow:{
-flexDirection:"row",
-alignItems:"center",
-marginBottom:25
-},
-
-addCard:{
-width:82,
-height:108,
-backgroundColor:"#fff",
-borderRadius:18,
-justifyContent:"center",
-alignItems:"center",
-marginRight:14
-},
-
-personCard:{
-width:82,
-height:108,
-backgroundColor:"#fff",
-borderRadius:18,
-justifyContent:"center",
-alignItems:"center",
-marginRight:14
-},
-
-selectedPersonCard:{
-borderWidth:2,
-borderColor:"#5B5FEF"
-},
-
-avatar:{
-width:54,
-height:54,
-borderRadius:27,
-marginBottom:10
-},
-
-personName:{
-fontSize:15,
-fontWeight:"600",
-color:"#666"
-},
-
-selectedPersonName:{
-color:"#5B5FEF"
-},
-
-phoneInput:{
-height:56,
-backgroundColor:"#fff",
-borderRadius:16,
-paddingHorizontal:18,
-borderWidth:1,
-borderColor:"#ECECEC",
-fontSize:16,
-marginBottom:24
-},
-
-amountRow:{
-flexDirection:"row",
-justifyContent:"space-between",
-marginBottom:18
-},
-
-amountCard:{
-width:"22%",
-height:58,
-backgroundColor:"#fff",
-borderRadius:16,
-justifyContent:"center",
-alignItems:"center"
-},
-
-activeAmountCard:{
-backgroundColor:"#5B5FEF"
-},
-
-otherAmountCard:{
-width:"22%",
-height:58,
-backgroundColor:"#fff",
-borderRadius:16,
-justifyContent:"center",
-alignItems:"center"
-},
-
-amountText:{
-fontSize:17,
-fontWeight:"700",
-color:"#666"
-},
-
-activeAmountText:{
-color:"#fff"
-},
-
-selectedAmountContainer:{
-backgroundColor:"#fff",
-padding:18,
-borderRadius:18,
-marginBottom:30,
-marginTop:5
-},
-
-selectedAmountLabel:{
-fontSize:14,
-color:"#888",
-marginBottom:6
-},
-
-selectedAmountValue:{
-fontSize:24,
-fontWeight:"700",
-color:"#5B5FEF"
-},
-
-confirmButton:{
-height:58,
-backgroundColor:"#5B5FEF",
-borderRadius:18,
-justifyContent:"center",
-alignItems:"center"
-},
-
-disabledButton:{
-backgroundColor:"#CFCFD4"
-},
-
-confirmText:{
-fontSize:18,
-fontWeight:"700",
-color:"#fff"
-}
+  safeArea: {
+    flex: 1,
+  },
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 30,
+  },
+  backButton: {
+    marginRight: 10,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 40,
+  },
+  dropdownSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 20,
+  },
+  dropdownText: {
+    fontSize: 14,
+  },
+  placeholderText: {
+    color: '#9CA3AF',
+  },
+  directoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+  findBeneficiaryText: {
+    fontSize: 13,
+    color: '#4c669f',
+    fontWeight: '600',
+  },
+  directoryRow: {
+    flexDirection: 'row',
+    marginBottom: 20,
+  },
+  directoryAddCard: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: '3.5%',
+  },
+  plusIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  directoryCardWrapper: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginRight: '3.5%',
+    overflow: 'hidden',
+  },
+  directoryCardInactive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+  directoryCardActive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginBottom: 6,
+  },
+  avatarName: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  avatarNameActive: {
+    color: '#FFFFFF',
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    marginBottom: 20,
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  confirmButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  confirmButtonDisabled: {
+    backgroundColor: '#F3F4F6',
+  },
+  confirmTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  confirmTextDisabled: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  modalContent: {
+    width: '100%',
+    borderRadius: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    maxHeight: '70%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+  modalItemText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  modalItemTextSelected: {
+    color: '#4c669f',
+    fontWeight: '700',
+  },
+  modalAddButtonWrapper: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  modalAddButton: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  modalAddButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  beneficiaryListScroll: {
+    maxHeight: 250,
+  },
+  findModalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 0.5,
+  },
+  findModalAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 12,
+  },
+  findModalName: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
 });
+
+export default MobileRechargeScreen;

@@ -8,11 +8,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../components/ThemeContext';
 
 // Adjust this path to wherever "Illustration 2.svg" actually lives in your assets folder
 import SuccessIllustration from '../../assets/icons/Illustration 2.svg';
 
-export default function ElectricityBillingSuccessfulScreen({ navigation }) {
+export default function InternetBillingSuccessfulScreen({ navigation }) {
+  const { theme } = useTheme();
+
   const handleConfirm = () => {
     // Goes back to the main tabs (Home) after a successful payment
     navigation.navigate('Tabs');
@@ -25,7 +28,7 @@ export default function ElectricityBillingSuccessfulScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Feather name="chevron-left" size={28} color="#1A1A2E" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Electric bill</Text>
+        <Text style={styles.headerTitle}>Internet bill</Text>
       </View>
 
       <View style={styles.content}>
@@ -33,12 +36,12 @@ export default function ElectricityBillingSuccessfulScreen({ navigation }) {
           <SuccessIllustration width={280} height={220} />
         </View>
 
-        <Text style={styles.successTitle}>Transaction successfully!</Text>
-        <Text style={styles.successSubtitle}>You've pay your electric bill!</Text>
+        <Text style={[styles.successTitle, { color: theme.primaryColor }]}>Transaction successfully!</Text>
+        <Text style={styles.successSubtitle}>You've paid your internet bill!</Text>
 
         <TouchableOpacity activeOpacity={0.85} onPress={handleConfirm} style={styles.confirmWrapper}>
           <LinearGradient
-            colors={['#6D5EF5', '#2563EB']}
+            colors={theme.gradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.confirmButton}
@@ -82,7 +85,6 @@ const styles = StyleSheet.create({
   successTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#2563EB',
     marginBottom: 8,
     textAlign: 'center',
   },

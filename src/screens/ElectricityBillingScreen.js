@@ -1,5 +1,3 @@
-
-
 import React, { useState } from 'react';
 import {
   View,
@@ -16,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../components/ThemeContext';
 
 // TODO (Firebase): replace this hardcoded list with companies fetched from Firestore
 // e.g. a "electricCompanies" collection — each doc: { id, name }
@@ -30,6 +29,8 @@ const METER_NUMBER_LENGTH = 11;
 const AMOUNTS = [2000, 5000, 10000];
 
 export default function ElectricityBillingScreen({ navigation }) {
+  const { theme } = useTheme();
+
   const [company, setCompany] = useState(null);
   const [meterNumber, setMeterNumber] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -136,7 +137,10 @@ export default function ElectricityBillingScreen({ navigation }) {
                 return (
                   <TouchableOpacity
                     key={amount}
-                    style={[styles.amountChip, isSelected && styles.amountChipSelected]}
+                    style={[
+                      styles.amountChip,
+                      isSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
+                    ]}
                     activeOpacity={0.8}
                     onPress={() => handleSelectPreset(amount)}
                   >
@@ -152,7 +156,10 @@ export default function ElectricityBillingScreen({ navigation }) {
                 );
               })}
               <TouchableOpacity
-                style={[styles.amountChip, isOthersSelected && styles.amountChipSelected]}
+                style={[
+                  styles.amountChip,
+                  isOthersSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
+                ]}
                 activeOpacity={0.8}
                 onPress={handleSelectOthers}
               >
@@ -192,7 +199,7 @@ export default function ElectricityBillingScreen({ navigation }) {
             >
               {isFormValid ? (
                 <LinearGradient
-                  colors={['#6D5EF5', '#2563EB']}
+                  colors={theme.gradientColors}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.checkButton}
@@ -331,10 +338,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 8,
     alignItems: 'center',
-  },
-  amountChipSelected: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
   },
   amountChipText: {
     fontSize: 14,

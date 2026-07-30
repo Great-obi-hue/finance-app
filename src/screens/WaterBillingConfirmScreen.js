@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
+import { useTheme } from '../components/ThemeContext';
 
 const TAX_RATE = 0.1; // 10%
 
@@ -23,13 +24,12 @@ const CARDS = [
   { id: '3', label: '6011 4321 9087' },
 ];
 
-const WaterBillingConfirmScreen = ({ route, navigation }) => {
+export default function WaterBillingConfirmScreen({ route, navigation }) {
+  const { theme } = useTheme();
   const { waterBoard, billNumber, amount } = route.params;
 
   const [selectedCard, setSelectedCard] = useState(CARDS[0]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-
-
 
   const tax = amount * TAX_RATE;
   const total = amount + tax;
@@ -113,8 +113,8 @@ const WaterBillingConfirmScreen = ({ route, navigation }) => {
         {/* Pay the bill button */}
         <TouchableOpacity activeOpacity={0.85} onPress={handlePay}>
           <LinearGradient
-            colors={['#3AAED8', '#2563EB']}
-            start={{ x: 0, y: 0 }}
+            colors={theme.gradientColors}
+            start={{ x: 0, y: 1 }}
             end={{ x: 1, y: 0 }}
             style={styles.payButton}
           >

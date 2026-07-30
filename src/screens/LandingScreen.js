@@ -1,57 +1,133 @@
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
-import React from 'react'
-import { LinearGradient } from 'expo-linear-gradient'
-import { Ionicons } from '@expo/vector-icons'
-import colors from '../constant/colors'
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+
+// Import SVGs as components using the transformer
+import BubblesSvg from '../../assets/images/bubbles.svg';
+import CardSvg from '../../assets/images/card.svg';
+import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
+
+const { width, height } = Dimensions.get('window');
 
 const LandingScreen = ({ navigation }) => {
   return (
     <LinearGradient
-      colors={[colors.gradientStart, colors.gradientEnd]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+      colors={['#4c669f', '#2563EB']}
+      start={{ x: 0, y: 1 }}
+      end={{ x: 1, y: 0 }}
       style={styles.container}
     >
-      <View style={styles.illustrationWrap}>
-        {/* TODO: swap for final illustration asset once design team provides it */}
-        <Ionicons name="card" size={120} color={colors.white} style={{ opacity: 0.9 }} />
-      </View>
+      {/* 1. Bubbles Background SVG */}
+      <BubblesSvg
+        width={width * 0.7}
+        height={height * 0.4}
+        style={styles.bubblesImage}
+      />
 
-      <View style={styles.textBlock}>
-        <Text style={styles.name}>Jane Cooper</Text>
-        <Text style={styles.description}>
-          Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam,
-        </Text>
-      </View>
+      {/* 2. Floating Card Graphic SVG */}
+      <CardSvg
+        width={width * 0.85}
+        height={220}
+        style={styles.cardImage}
+      />
 
-      <TouchableOpacity
-        style={styles.nextButton}
-        onPress={() => navigation.navigate('Login')}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="arrow-forward" size={22} color={colors.gradientEnd} />
-      </TouchableOpacity>
+      {/* 3. Bottom Wave SVG */}
+      <BottomWavesSvg
+        width={width}
+        height={180}
+        style={styles.bottomWaveImage}
+      />
+
+      {/* Foreground UI Content */}
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.contentContainer}>
+
+          {/* Text Section */}
+          <View style={styles.textSection}>
+            <Text style={styles.title}>Jane Cooper</Text>
+            <Text style={styles.subtitle}>
+              Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam,
+            </Text>
+          </View>
+
+          {/* Action Button */}
+          <TouchableOpacity
+            style={styles.nextButton}
+            onPress={() => navigation.navigate('Login')}
+          >
+            <Ionicons name="arrow-forward" size={24} color="#111827" />
+          </TouchableOpacity>
+
+        </View>
+      </SafeAreaView>
     </LinearGradient>
-  )
-}
+  );
+};
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 80, paddingBottom: 40 },
-  illustrationWrap: { alignItems: 'center', justifyContent: 'center', flex: 1 },
-  textBlock: { marginBottom: 20 },
-  name: { color: colors.white, fontSize: 22, fontWeight: '700', marginBottom: 8 },
-  description: { color: 'rgba(255,255,255,0.85)', fontSize: 14, lineHeight: 20 },
-  nextButton: {
-    position: 'absolute',
-    right: 24,
-    bottom: 40,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
+  container: {
+    flex: 1,
   },
-})
+  bubblesImage: {
+    position: 'absolute',
+    top: -20,
+    left: -30,
+    zIndex: 1,
+  },
+  cardImage: {
+    position: 'absolute',
+    top: '12%',
+    right: '-10%',
+    transform: [{ rotate: '15deg' }],
+    zIndex: 2,
+  },
+  bottomWaveImage: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+  },
+  safeArea: {
+    flex: 1,
+    zIndex: 3,
+  },
+  contentContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 28,
+    paddingBottom: 45,
+  },
+  textSection: {
+    marginBottom: 40,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 12,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: 'rgba(255, 255, 255, 0.85)',
+    lineHeight: 22,
+  },
+  nextButton: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+});
 
-export default LandingScreen
+export default LandingScreen;

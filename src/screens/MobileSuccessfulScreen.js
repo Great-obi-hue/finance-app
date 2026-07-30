@@ -1,237 +1,106 @@
-import React from "react";
-import {
-  View,
- Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  ScrollView,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../components/ThemeContext';
+import SuccessIllustration from '../../assets/images/successIllustration.svg';
 
-const MobileSuccessfulScreen = ({
-  navigation,
-  route,
-}) => {
-  const {
-    phone = "",
-    amount = "$10",
-  } = route.params || {};
+const MobileSuccessfulScreen = ({ navigation }) => {
+  const { theme } = useTheme();
 
-  // =====================================
-  // TODO:
-  // Backend Placeholder
-  //
-  // Refresh wallet balance
-  // Refresh transaction history
-  // Update recent transactions
-  // =====================================
-
-  const handleDone = () => {
-    navigation.navigate("Tabs");
+  const handleConfirm = () => {
+    navigation.navigate('Home');
   };
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          
+          {/* Success Illustration SVG */}
+          <View style={styles.illustrationWrapper}>
+            <SuccessIllustration width={220} height={180} />
+          </View>
 
-        <View style={styles.header}>
+          {/* Success Title */}
+          <Text style={[styles.successTitle, { color: theme.text }]}>Recharge success!</Text>
+
+          {/* Success Subtext */}
+          <Text style={[styles.successSubtitle, { color: '#9CA3AF' }]}>
+            You have successfully paid mobile prepaid!
+          </Text>
+
+          {/* Confirm Button with Dynamic Gradient */}
           <TouchableOpacity
-            onPress={() => navigation.goBack()}
+            onPress={handleConfirm}
+            style={styles.buttonWrapper}
+            activeOpacity={0.8}
           >
-            <Ionicons
-              name="chevron-back"
-              size={28}
-              color="#333"
-            />
+            <LinearGradient
+              colors={theme.gradientColors}
+              start={{ x: 0, y: 1 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.actionButton}
+            >
+              <Text style={styles.actionTextActive}>Confirm</Text>
+            </LinearGradient>
           </TouchableOpacity>
 
-          <Text style={styles.title}>
-            Mobile prepaid
-          </Text>
-        </View>
-
-        {/* Illustration */}
-
-        <Image
-          source={require("../../assets/images/exchange.svg")}
-          style={styles.image}
-          resizeMode="contain"
-        />
-
-        <Text style={styles.successTitle}>
-          Recharge Successful!
-        </Text>
-
-        <Text style={styles.message}>
-          Your mobile recharge has been
-        </Text>
-
-        <Text style={styles.message}>
-          completed successfully.
-        </Text>
-
-        {/* Receipt */}
-
-        <View style={styles.receipt}>
-          <View style={styles.row}>
-            <Text style={styles.label}>
-              Phone Number
-            </Text>
-
-            <Text style={styles.value}>
-              {phone}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.row}>
-            <Text style={styles.label}>
-              Recharge Amount
-            </Text>
-
-            <Text style={styles.amount}>
-              {amount}
-            </Text>
-          </View>
-
-          <View style={styles.divider} />
-                    <View style={styles.divider} />
-        </View>
-
-        {/* Done Button */}
-
-        <TouchableOpacity
-          style={styles.doneButton}
-          activeOpacity={0.8}
-          onPress={handleDone}
-        >
-          <Text style={styles.doneButtonText}>
-            Done
-          </Text>
-        </TouchableOpacity>
-
-      </ScrollView>
-    </View>
+        </ScrollView>
+      </View>
+    </SafeAreaView>
   );
 };
 
-export default MobileSuccessfulScreen;
-
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    backgroundColor: "#F8F8FB",
+    paddingTop: 70,
+    paddingBottom: 30,
   },
-
-  content: {
+  scrollContent: {
     paddingHorizontal: 24,
-    paddingTop: 60,
+    paddingTop: 40,
     paddingBottom: 40,
-    alignItems: "center",
+    alignItems: 'center',
   },
-
-  header: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-
-  title: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#333",
-    marginLeft: 12,
-  },
-
-  image: {
-    width: 300,
-    height: 220,
+  illustrationWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 30,
   },
-
   successTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#4F46E5",
-    textAlign: "center",
-    marginBottom: 16,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 12,
   },
-
-  message: {
+  successSubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 40,
+    paddingHorizontal: 10,
+  },
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  actionButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  actionTextActive: {
+    color: '#FFFFFF',
     fontSize: 16,
-    color: "#666",
-    textAlign: "center",
-    lineHeight: 26,
-  },
-
-  receipt: {
-    width: "100%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 20,
-    marginTop: 35,
-    marginBottom: 45,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-  },
-
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 14,
-  },
-
-  label: {
-    fontSize: 16,
-    color: "#888",
-    fontWeight: "500",
-  },
-
-  value: {
-    fontSize: 16,
-    color: "#333",
-    fontWeight: "700",
-    maxWidth: "60%",
-    textAlign: "right",
-  },
-
-  amount: {
-    fontSize: 18,
-    color: "#4F46E5",
-    fontWeight: "700",
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: "#EEEEEE",
-  },
-
-  doneButton: {
-    width: "100%",
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: "#5B5FEF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  doneButtonText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
+    fontWeight: '600',
   },
 });
+
+export default MobileSuccessfulScreen;

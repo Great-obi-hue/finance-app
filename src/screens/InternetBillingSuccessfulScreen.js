@@ -8,11 +8,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../components/ThemeContext';
 
 // Adjust this path to wherever "Illustration 2.svg" actually lives in your assets folder
 import SuccessIllustration from '../../assets/icons/Illustration 2.svg';
 
-const InternetBillingSuccessfulScreen = ({ navigation }) => {
+export default function InternetBillingSucessfulScreen ({ navigation }) {
+  const { theme } = useTheme();
+
   const handleConfirm = () => {
     // Goes back to the main tabs (Home) after a successful payment
     navigation.navigate('Tabs');
@@ -38,8 +41,8 @@ const InternetBillingSuccessfulScreen = ({ navigation }) => {
 
         <TouchableOpacity activeOpacity={0.85} onPress={handleConfirm} style={styles.confirmWrapper}>
           <LinearGradient
-            colors={['#6D5EF5', '#2563EB']}
-            start={{ x: 0, y: 0 }}
+            colors={theme.gradientColors}
+            start={{ x: 0, y: 1 }}
             end={{ x: 1, y: 0 }}
             style={styles.confirmButton}
           >
