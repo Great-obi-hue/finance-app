@@ -1,4 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from "react";
+import {
+    doc,
+    getDoc,
+    runTransaction,
+    addDoc,
+    collection,
+    serverTimestamp,
+} from "firebase/firestore";
+import { auth, db } from "../config/firebase";
 import {
     StyleSheet,
     Text,
@@ -11,12 +20,64 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-// import { useRoute } from "@react-navigation/native";
+import { useRoute } from "@react-navigation/native";
 import { useNavigation } from "@react-navigation/native";
+import { fetchAccountData } from "../services/financeService";
 
-export default function TransferDetailsScreen({ recipient, onBack, onNavigateHome, onSend }) {
-    // const route = useRoute();
+
+
+
+export default function TransferDetailsScreen() {
+
     const navigation = useNavigation();
+    const route = useRoute();
+
+    const recipient = route?.params?.recipient ?? null;
+
+    const [account, setAccount] = useState({
+        visa: null,
+        master: null,
+    });
+
+
+    const [cards, setCards] = useState([]);
+    const [selectedCard, setSelectedCard] = useState(null);
+    const [showDropdown, setShowDropdown] = useState(false);
+    const [sending, setSending] = useState(false);
+
+
+    useEffect(() => {
+        const loadAccount = async () => {
+            const data = await fetchAccountData();
+
+            setAccount(data);
+
+            const availableCards = [];
+
+            if (data.visa) {
+                availableCards.push({
+                    type: "visa",
+                    ...data.visa,
+                });
+            }
+
+            if (data.master) {
+                availableCards.push({
+                    type: "master",
+                    ...data.master,
+                });
+            }
+
+            setCards(availableCards);
+
+            if (availableCards.length > 0) {
+                setSelectedCard(availableCards[0]);
+            }
+        };
+
+        loadAccount();
+    }, []);
+
 
     // Fallback recipient info if no data is passed yet
     const targetRecipient = {
@@ -27,32 +88,140 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
 
     const [amount, setAmount] = useState('320.00');
 
-    const handleSend = () => {
-    if (onSend) {
-        onSend({
-            amount: amount || "320",
-            recipientName: targetRecipient.name
-                ? targetRecipient.name.split(" ")[0]
-                : "Jane",
-            recipientFullName: targetRecipient.name,
-            id: "TXN-" + Math.floor(10000000 + Math.random() * 90000000),
-            date: new Date().toLocaleDateString(),
-        });
-    }
+    const handleSend = async () => {
+        if (!selectedCard) {
+            alert("Please select a card.");
+            return;
+        }
 
-    navigation.navigate("TransferSuccess", {
-        amount: amount || "320",
-        recipientName: targetRecipient.name
-            ? targetRecipient.name.split(" ")[0]
-            : "Jane",
-        recipientFullName: targetRecipient.name,
-        id: "TXN-" + Math.floor(10000000 + Math.random() * 90000000),
-        date: new Date().toLocaleDateString(),
-    });
-};
+        const transferAmount = Number(amount);
 
-    const [showDropdown, setShowDropdown] = useState(false);
-    const [selectedCard, setSelectedCard] = useState("master");
+        if (!transferAmount || transferAmount <= 0) {
+            alert("Enter a valid amount.");
+            return;
+        }
+
+        const currentUser = auth.currentUser;
+
+        if (!currentUser) {
+            alert("Please login again.");
+            return;
+        }
+
+        if (!recipient?.uid) {
+            alert("Recipient not found.");
+            return;
+        }
+
+        setSending(true);
+
+        try {
+            const senderUid = currentUser.uid;
+
+            const senderRef = doc(db, "accounts", senderUid);
+
+            const recipientRef = doc(
+                db,
+                "accounts",
+                recipient.uid
+            );
+
+            const cardType = selectedCard.type;
+
+            // Secure balance update
+            await runTransaction(db, async (transaction) => {
+
+                const senderSnap = await transaction.get(senderRef);
+                const recipientSnap = await transaction.get(recipientRef);
+
+                if (!senderSnap.exists()) {
+                    throw new Error("Sender account not found.");
+                }
+
+                if (!recipientSnap.exists()) {
+                    throw new Error("Recipient account not found.");
+                }
+
+                const senderAccount = senderSnap.data();
+                const recipientAccount = recipientSnap.data();
+
+                if (!senderAccount[cardType]) {
+                    throw new Error(
+                        `Sender does not have a ${cardType} card.`
+                    );
+                }
+
+                if (!recipientAccount[cardType]) {
+                    throw new Error(
+                        `Recipient does not have a ${cardType} card.`
+                    );
+                }
+
+                if (
+                    senderAccount[cardType].balance < transferAmount
+                ) {
+                    throw new Error("Insufficient balance.");
+                }
+
+                // Deduct from sender
+                senderAccount[cardType].balance -= transferAmount;
+
+                // Credit recipient
+                recipientAccount[cardType].balance += transferAmount;
+
+                transaction.update(senderRef, {
+                    [cardType]: senderAccount[cardType],
+                });
+
+                transaction.update(recipientRef, {
+                    [cardType]: recipientAccount[cardType],
+                });
+            });
+
+            // Save transaction history
+            const transactionRef = await addDoc(
+                collection(db, "transactions"),
+                {
+                    senderUid,
+                    recipientUid: recipient.uid,
+                    recipientName: targetRecipient.name,
+                    amount: transferAmount,
+                    type: "withdrawal",
+
+                    paymentMethod: {
+                        cardType: selectedCard.type,
+                        cardLast4: selectedCard.cardNumber.slice(-4),
+                    },
+
+                    createdAt: serverTimestamp(),
+                    status: "Successful",
+                }
+            );
+
+            setSending(false);
+
+            alert("Transfer successful.");
+
+            const transactionId = transactionRef.id;
+            const transactionDate = new Date().toLocaleString();
+
+            navigation.navigate("TransferSuccess", {
+                amount: transferAmount,
+                recipientName: targetRecipient.name,
+                transactionId: transactionId,
+                transactionDate: transactionDate,
+                cardType: selectedCard.type,
+                cardLast4: selectedCard.cardNumber.slice(-4),
+            });
+        } catch (error) {
+
+            console.log("Transfer error:", error);
+
+            setSending(false);
+
+            alert(error.message || "Transfer failed.");
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -114,8 +283,7 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
                     onPress={() => setShowDropdown(!showDropdown)}
                 >
 
-                    {selectedCard === "master" ? (
-
+                    {selectedCard?.type === "master" ? (
                         <View style={styles.accountLeft}>
                             <View style={styles.mcBadge}>
                                 <View style={[styles.mcCircle, { backgroundColor: "#EB001B" }]} />
@@ -123,9 +291,17 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
                             </View>
 
                             <View style={styles.accountDetails}>
-                                <Text style={styles.accountCardNumber}>•••• 2236</Text>
-                                <Text style={styles.accountBalance}>Balance: $5300.00</Text>
-                            </View>
+                                <Text style={styles.accountCardNumber}>
+                                    {account.master
+                                        ? "•••• " + account.master.cardNumber.slice(-4)
+                                        : "----"}
+                                </Text>
+                                <Text style={styles.accountBalance}>
+                                    Balance: ₦
+                                    {account.master
+                                        ? account.master.balance.toLocaleString()
+                                        : "0"}
+                                </Text>                            </View>
                         </View>
 
                     ) : (
@@ -134,8 +310,18 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
                             <Text style={styles.visaText}>VISA</Text>
 
                             <View style={styles.accountDetails}>
-                                <Text style={styles.accountCardNumber}>•••• 7654</Text>
-                                <Text style={styles.accountBalance}>Balance: $8100.00</Text>
+                                <Text style={styles.accountCardNumber}>
+                                    {account.visa
+                                        ? "•••• " + account.visa.cardNumber.slice(-4)
+                                        : "----"}
+                                </Text>
+
+                                <Text style={styles.accountBalance}>
+                                    Balance: ₦
+                                    {account.visa
+                                        ? account.visa.balance.toLocaleString()
+                                        : "0"}
+                                </Text>
                             </View>
                         </View>
 
@@ -150,69 +336,77 @@ export default function TransferDetailsScreen({ recipient, onBack, onNavigateHom
                 </TouchableOpacity>
 
                 {/* Dropdown */}
-                {showDropdown && (
+                {showDropdown &&
+                    cards
+                        .filter(card => card.type !== selectedCard?.type)
+                        .map(card => (
+                            <TouchableOpacity
+                                key={card.type}
+                                style={[styles.accountCard, { marginTop: 10 }]}
+                                onPress={() => {
+                                    setSelectedCard(card);
+                                    setShowDropdown(false);
+                                }}
+                            >
 
-                    selectedCard === "master" ? (
+                                <View style={styles.accountLeft}>
 
-                        <TouchableOpacity
-                            style={[styles.accountCard, { marginTop: 10 }]}
-                            onPress={() => {
-                                setSelectedCard("visa");
-                                setShowDropdown(false);
-                            }}
-                        >
+                                    {card.type === "master" ? (
+                                        <View style={styles.mcBadge}>
+                                            <View
+                                                style={[
+                                                    styles.mcCircle,
+                                                    { backgroundColor: "#EB001B" }
+                                                ]}
+                                            />
 
-                            <View style={styles.accountLeft}>
-                                <Text style={styles.visaText}>VISA</Text>
+                                            <View
+                                                style={[
+                                                    styles.mcCircle,
+                                                    {
+                                                        backgroundColor: "#F79E1B",
+                                                        marginLeft: -10,
+                                                    },
+                                                ]}
+                                            />
+                                        </View>
+                                    ) : (
+                                        <Text style={styles.visaText}>VISA</Text>
+                                    )}
 
-                                <View style={styles.accountDetails}>
-                                    <Text style={styles.accountCardNumber}>•••• 7654</Text>
-                                    <Text style={styles.accountBalance}>Balance: $8100.00</Text>
+                                    <View style={styles.accountDetails}>
+                                        <Text style={styles.accountCardNumber}>
+                                            •••• {card.cardNumber?.slice(-4)}
+                                        </Text>
+
+                                        <Text style={styles.accountBalance}>
+                                            Balance: ₦{card.balance?.toLocaleString()}
+                                        </Text>
+                                    </View>
+
                                 </View>
-                            </View>
 
-                        </TouchableOpacity>
-
-                    ) : (
-
-                        <TouchableOpacity
-                            style={[styles.accountCard, { marginTop: 10 }]}
-                            onPress={() => {
-                                setSelectedCard("master");
-                                setShowDropdown(false);
-                            }}
-                        >
-
-                            <View style={styles.accountLeft}>
-                                <View style={styles.mcBadge}>
-                                    <View style={[styles.mcCircle, { backgroundColor: "#EB001B" }]} />
-                                    <View style={[styles.mcCircle, { backgroundColor: "#F79E1B", marginLeft: -10 }]} />
-                                </View>
-
-                                <View style={styles.accountDetails}>
-                                    <Text style={styles.accountCardNumber}>•••• 2236</Text>
-                                    <Text style={styles.accountBalance}>Balance: $5300.00</Text>
-                                </View>
-                            </View>
-
-                        </TouchableOpacity>
-
-                    )
-
-                )}
+                            </TouchableOpacity>
+                        ))}
 
             </View>
 
             {/* Send Button */}
             <View style={styles.footer}>
-                <TouchableOpacity style={styles.sendButton} activeOpacity={0.8} onPress={handleSend}>
+                <TouchableOpacity
+                    style={styles.sendButton}
+                    activeOpacity={0.8}
+                    onPress={handleSend}
+                    disabled={sending}>
                     <LinearGradient
                         colors={['#4c669f', '#2563EB']}
                         start={{ x: 0, y: 1 }}
                         end={{ x: 1, y: 0 }}
                         style={styles.actionButton}
                     >
-                        <Text style={styles.sendButtonText}>Send</Text>
+                        <Text style={styles.sendButtonText}>
+                            {sending ? "Sending..." : "Send"}
+                        </Text>
                     </LinearGradient>
 
                 </TouchableOpacity>

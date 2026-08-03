@@ -9,14 +9,129 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from 'react'
 import { useNavigation } from "@react-navigation/native";
+import {
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+import { auth, db } from "../config/firebase";
+
+
+
+const generateCardNumber = () => {
+  let number = "";
+
+  for (let i = 0; i < 16; i++) {
+    number += Math.floor(Math.random() * 10);
+  }
+
+  return number.replace(/(.{4})/g, "$1 ").trim();
+};
+
+
+const generateExpiryDate = (years) => {
+  const expiry = new Date();
+
+  expiry.setFullYear(expiry.getFullYear() + years);
+
+  const month = String(expiry.getMonth() + 1).padStart(2, "0");
+
+  const year = String(expiry.getFullYear()).slice(-2);
+
+  return `${month}/${year}`;
+};
+
 
 const CreateCardScreen = () => {
 
   const navigation = useNavigation();
-  const [focused, setFocused] = useState(false);
-  const [cardType, setCardType] = useState(null);
 
+
+  const [focused, setFocused] = useState(false);
+
+  const [fullName, setFullName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [homeAddress, setHomeAddress] = useState("");
+  const [balance, setBalance] = useState("");
+
+  const [cardType, setCardType] = useState(null);
   const [validity, setValidity] = useState(null);
+
+  const handleCreateCard = async () => {
+    try {
+
+      if (
+        !fullName ||
+        !phoneNumber ||
+        !homeAddress ||
+        !balance ||
+        !cardType ||
+        !validity
+      ) {
+        alert("Please complete the form.");
+        return;
+      }
+
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        alert("Please login again.");
+        return;
+      }
+
+      const uid = currentUser.uid;
+
+      const accountRef = doc(db, "accounts", uid);
+
+      const accountSnap = await getDoc(accountRef);
+
+      let accountData = {};
+
+      if (accountSnap.exists()) {
+        accountData = accountSnap.data();
+      }
+
+      if (cardType === "visa" && accountData.visa) {
+        alert("You already have an active Visa card.");
+        return;
+      }
+
+      if (cardType === "master" && accountData.master) {
+        alert("You already have an active Mastercard.");
+        return;
+      }
+
+      const cardDetails = {
+        uid,
+        fullName,
+        phoneNumber,
+        homeAddress,
+        balance: Number(balance),
+        cardType,
+        cardNumber: generateCardNumber(),
+        expiryDate: generateExpiryDate(validity),
+        createdAt: serverTimestamp(),
+      };
+
+      if (cardType === "visa") {
+        accountData.visa = cardDetails;
+      } else {
+        accountData.master = cardDetails;
+      }
+
+      await setDoc(accountRef, accountData, { merge: true });
+      alert("Card created successfully.");
+
+      navigation.goBack();
+
+    } catch (error) {
+      console.log(error);
+      alert("Failed to create card.");
+    }
+  };
+
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -47,6 +162,8 @@ const CreateCardScreen = () => {
           ]}
           placeholder="Enter your full name"
           placeholderTextColor="#9CA3AF"
+          value={fullName}
+          onChangeText={setFullName}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -60,22 +177,9 @@ const CreateCardScreen = () => {
           ]}
           placeholder="Enter your phone number"
           placeholderTextColor="#9CA3AF"
+          value={phoneNumber}
+          onChangeText={setPhoneNumber}
           keyboardType="phone-pad"
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-        />
-
-        <Text style={styles.label}>Email Address</Text>
-
-        <TextInput
-          style={[
-            styles.input,
-            focused && styles.inputFocused,
-          ]}
-          placeholder="Enter your email address"
-          placeholderTextColor="#9CA3AF"
-          keyboardType="email-address"
-          autoCapitalize="none"
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -89,6 +193,8 @@ const CreateCardScreen = () => {
           ]}
           placeholder="Enter your home address"
           placeholderTextColor="#9CA3AF"
+          value={homeAddress}
+          onChangeText={setHomeAddress}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -104,6 +210,8 @@ const CreateCardScreen = () => {
           placeholder="Enter initial balance"
           placeholderTextColor="#9CA3AF"
           keyboardType="numeric"
+          value={balance}
+          onChangeText={setBalance}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -175,7 +283,9 @@ const CreateCardScreen = () => {
 
         </View>
 
-        <TouchableOpacity style={styles.createButton}>
+        <TouchableOpacity
+          style={styles.createButton}
+          onPress={handleCreateCard}>
           <Text style={styles.createButtonText}>
             Create Card
           </Text>
@@ -210,7 +320,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#111827",
     marginBottom: 8,
-    marginTop: 12,
+    marginTop: 15,
     marginLeft: 25,
   },
   inputFocused: {
@@ -239,7 +349,7 @@ const styles = StyleSheet.create({
   validityContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 5,
+    marginTop: 15,
   },
 
   radioItem: {
@@ -273,7 +383,7 @@ const styles = StyleSheet.create({
   },
 
   createButton: {
-    marginTop: 35,
+    marginTop: 55,
     height: 40,
     borderRadius: 15,
     backgroundColor: "#3B82F6",

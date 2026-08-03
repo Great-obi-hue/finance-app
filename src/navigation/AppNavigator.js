@@ -58,7 +58,7 @@ const AppNavigator = () => {
     return (
         <NavigationContainer>
             <Stack.Navigator
-                initialRouteName="Tabs"
+                initialRouteName="Account"
                 screenOptions={{ headerShown: false }}
             >
                 {/* --- Authentication --- */}

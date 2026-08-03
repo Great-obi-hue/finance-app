@@ -93,9 +93,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
         loadReport();
     }, []);
 
-    // --------------------------------------------------------------------------
     // DYNAMIC COMPUTATIONS BASED ON FETCHED TRANSACTIONS DATA
-    // --------------------------------------------------------------------------
     const analyticsData = useMemo(() => {
         let moneyIn = 0;
         let moneyOut = 0;
@@ -118,16 +116,31 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
             const numAmount = parseAmount(item.amount);
             const itemDate = item.createdAt ? new Date(item.createdAt) : new Date();
 
-            if (item.isExpense) {
+            if (
+                item.type === "withdrawal" ||
+                item.type === "mobileRecharge" ||
+                item.type === "waterBill" ||
+                item.type === "internetBill" ||
+                item.type === "electricBill" ||
+                item.type === "grocery"
+            ) {
+
                 moneyOut += numAmount;
 
-                // Group expense into monthly chart
                 const monthLabel = months[itemDate.getMonth()];
+
                 if (monthlySpendingMap[monthLabel] !== undefined) {
                     monthlySpendingMap[monthLabel] += numAmount;
                 }
-            } else {
+
+            } else if (
+                item.type === "deposit" ||
+                item.type === "salary" ||
+                item.type === "moneyReceived"
+            ) {
+
                 moneyIn += numAmount;
+
             }
         });
 
@@ -156,18 +169,30 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
     const renderItem = ({ item }) => (
         <View style={styles.transactionCard}>
             <View style={styles.leftRow}>
+
                 <View style={[styles.iconContainer, { backgroundColor: item.iconBg || '#6C5CE7' }]}>
-                    <Ionicons name={item.icon || 'card-outline'} size={20} color="#FFFFFF" />
+                    <Ionicons
+                        name={item.icon || 'card-outline'}
+                        size={20}
+                        color="#FFFFFF" />
                 </View>
+
                 <View style={styles.textContainer}>
-                    <Text style={styles.transactionTitle}> {item.type === "transfer"
-                        ? item.recipientName
-                        : item.title}</Text>
-                    {item.status ? <Text style={styles.transactionStatus}>{item.status}</Text> : null}
+                    <Text style={styles.transactionTitle}>
+                        {item.title}
+                    </Text>
+                    {item.status ? (
+                        <Text style={styles.transactionStatus}>
+                            {item.status}
+                        </Text>
+                    ) : null}
                 </View>
             </View>
-            <Text style={[styles.amountText, item.isExpense ? styles.expenseText : styles.incomeText]}>
-                {item.amount}
+
+            <Text
+                style={[styles.amountText, item.isExpense ? styles.expenseText : styles.incomeText]}>
+                {item.isExpense ? "- " : "+ "}
+                ₦{Number(item.amount).toLocaleString()}
             </Text>
         </View>
     );
@@ -238,7 +263,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                             <Text style={styles.summaryLabel}>Money In</Text>
                             <View style={styles.summaryAmountRow}>
                                 <Text style={styles.summaryAmount}>
-                                    + ${analyticsData.moneyIn.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    + ₦{analyticsData.moneyIn.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                 </Text>
                                 <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
                             </View>
@@ -248,7 +273,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                             <Text style={styles.summaryLabelLight}>Money Out</Text>
                             <View style={styles.summaryAmountRow}>
                                 <Text style={styles.summaryAmountLight}>
-                                    - ${analyticsData.moneyOut.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    - ₦{analyticsData.moneyOut.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                 </Text>
                                 <Feather name="trending-up" size={16} color="#7C3AED" style={{ marginLeft: 6 }} />
                             </View>
@@ -307,7 +332,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                                 <Text style={styles.budgetTitleIn}>In Budget</Text>
                                 <Text style={styles.budgetSubtitleIn}>Shopping</Text>
                             </View>
-                            <Text style={styles.budgetAmountIn}>$50.00/ $100.00</Text>
+                            <Text style={styles.budgetAmountIn}>Coming Soon ...</Text>
                         </LinearGradient>
                     </View>
 
@@ -316,7 +341,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                             <Text style={styles.budgetTitleOut}>Out of Budget</Text>
                             <Text style={styles.budgetSubtitleOut}>Subscriptions</Text>
                         </View>
-                        <Text style={styles.budgetAmountOut}>$150.00/ $100.00</Text>
+                        <Text style={styles.budgetAmountOut}>Coming Soon ...</Text>
                     </View>
                 </ScrollView>
             )}

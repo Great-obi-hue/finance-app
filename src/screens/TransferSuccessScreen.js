@@ -11,18 +11,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import TransferSuccessImage from "../../assets/images/transferSuccess.svg";
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 
-
-export default function TransferSuccessScreen({ transferData, onClose, onNavigateHome }) {
-    const [receiptVisible, setReceiptVisible] = useState(false);
-
-    const amount = transferData?.amount || '320';
-    const recipientName = transferData?.recipientName || 'Jane';
-    const transactionId = transferData?.id || 'TXN-98420183';
-    const date = transferData?.date || new Date().toLocaleDateString();
+export default function TransferSuccessScreen() {
 
     const navigation = useNavigation();
+    const route = useRoute();
+
+    const {
+        amount = 0,
+        recipientName = "Unknown",
+        transactionId = "",
+        transactionDate = "",
+        cardType = "",
+        cardLast4 = "",
+    } = route.params || {};
+
+    const [receiptVisible, setReceiptVisible] = useState(false);
 
 
     return (
@@ -39,7 +44,7 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
 
                 {/* Success Message */}
                 <Text style={styles.successText}>
-                    ${amount} has been{'\n'}sent to {recipientName}!
+                    ₦{Number(amount).toFixed(2)} has been{'\n'}sent to {recipientName}!
                 </Text>
 
                 {/* View Receipt Link */}
@@ -91,7 +96,9 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
                         {/* Receipt Card Body */}
                         <View style={styles.receiptCard}>
                             <MaterialCommunityIcons name="check-decagram" size={48} color="#3721e0" style={{ alignSelf: 'center', marginBottom: 8 }} />
-                            <Text style={styles.receiptAmount}>${amount}.00</Text>
+                            <Text style={styles.receiptAmount}>
+                                ₦{Number(amount).toFixed(2)}
+                            </Text>
                             <Text style={styles.receiptStatus}>Completed</Text>
 
                             <View style={styles.divider} />
@@ -108,17 +115,19 @@ export default function TransferSuccessScreen({ transferData, onClose, onNavigat
 
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Date & Time</Text>
-                                <Text style={styles.receiptValue}>{date}</Text>
+                                <Text style={styles.receiptValue}>{transactionDate}</Text>
                             </View>
 
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Payment Method</Text>
-                                <Text style={styles.receiptValue}>Mastercard (••2236)</Text>
+                                <Text style={styles.receiptValue}>
+                                    {cardType === "visa" ? "Visa" : "Mastercard"} (•••• ₦{cardLast4})
+                                </Text>
                             </View>
 
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Transfer Fee</Text>
-                                <Text style={styles.receiptValue}>$0.00</Text>
+                                <Text style={styles.receiptValue}>₦0.00</Text>
                             </View>
                         </View>
 
