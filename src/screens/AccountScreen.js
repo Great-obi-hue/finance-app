@@ -2,37 +2,70 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { db } from '../config/firebase'; 
+import { auth, db } from "../config/firebase";
 import { doc, getDoc } from 'firebase/firestore';
 
 const AccountScreen = ({ navigation }) => {
   const [showCardNumber, setShowCardNumber] = useState(false);
   const [loading, setLoading] = useState(true);
-  
-  // State initialized with mock data
-  const [accountData, setAccountData] = useState({
-    cardNumber: "12345678912356",
-    cardHolderName: "Gega Lee",
-    expiryDate: "02/30",
-    name: "Gega Lee",
-    phoneNumber: "+62 85944123550",
-    email: "yourmail@mail.com",
-    homeAddress: "Thamrin Ave 17, Bali, Korea"
-  });
 
+  // State initialized with mock data
+  const [cards, setCards] = useState([]);
+  const [selectedCard, setSelectedCard] = useState(null);
+  const [email, setEmail] = useState("");
+  const currentCard = selectedCard || {};
   // Firestore Database Integration
   useEffect(() => {
     const fetchAccountDetails = async () => {
       try {
-        // FIREBASE PLACEHOLDER: Replace 'users' with your collection name and 'mockUserId' with your dynamic document ID
-        const docRef = doc(db, "users", "mockUserId");
-        const docSnap = await getDoc(docRef);
+        const currentUser = auth.currentUser;
 
-        if (docSnap.exists()) {
-          setAccountData(docSnap.data());
+        if (!currentUser) {
+          setLoading(false);
+          return;
+        }
+
+        const uid = currentUser.uid;
+
+        const accountRef = doc(db, "accounts", uid);
+        const userRef = doc(db, "users", uid);
+
+        const [accountSnap, userSnap] = await Promise.all([
+          getDoc(accountRef),
+          getDoc(userRef),
+        ]);
+
+        const availableCards = [];
+
+        if (accountSnap.exists()) {
+          const data = accountSnap.data();
+
+          if (data.visa) {
+            availableCards.push({
+              type: "visa",
+              ...data.visa,
+            });
+          }
+
+          if (data.master) {
+            availableCards.push({
+              type: "master",
+              ...data.master,
+            });
+          }
+        }
+
+        setCards(availableCards);
+
+        if (availableCards.length > 0) {
+          setSelectedCard(availableCards[0]);
+        }
+
+        if (userSnap.exists()) {
+          setEmail(userSnap.data().email || "");
         }
       } catch (error) {
-        console.error("Error fetching account data from Firestore: ", error);
+        console.log(error);
       } finally {
         setLoading(false);
       }
@@ -50,14 +83,18 @@ const AccountScreen = ({ navigation }) => {
   }
 
   // Helper function to mask card number when hidden
-  const displayCardNumber = showCardNumber 
-    ? accountData.cardNumber 
-    : accountData.cardNumber.replace(/\d(?=\d{4})/g, "*");
+  const displayCardNumber = selectedCard?.cardNumber
+    ? (
+      showCardNumber
+        ? selectedCard.cardNumber
+        : selectedCard.cardNumber.replace(/\d(?=\d{4})/g, "*")
+    )
+    : "";
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        
+
         {/* Header with Back Icon matching the design pattern */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
@@ -67,29 +104,47 @@ const AccountScreen = ({ navigation }) => {
         </View>
 
         {/* Virtual Card Component */}
-        <View style={styles.cardContainer}>
-          <View style={styles.cardNumberRow}>
-            <Text style={styles.cardNumberText}>{displayCardNumber}</Text>
-            <TouchableOpacity onPress={() => setShowCardNumber(!showCardNumber)}>
-              <Ionicons 
-                name={showCardNumber ? "eye-off-outline" : "eye-outline"} 
-                size={22} 
-                color="#FFFFFF" 
-              />
-            </TouchableOpacity>
-          </View>
+        <TouchableOpacity
+          activeOpacity={0.95}
+          onPress={() => {
+            if (cards.length <= 1) return;
 
-          <View style={styles.cardFooter}>
-            <View>
-              <Text style={styles.cardLabel}>Card Holder Name</Text>
-              <Text style={styles.cardValue}>{accountData.cardHolderName}</Text>
+            const currentIndex = cards.findIndex(
+              (card) => card.type === selectedCard?.type
+            );
+            const nextIndex = (currentIndex + 1) % cards.length;
+
+            setSelectedCard(cards[nextIndex]);
+          }}>
+          <View style={styles.cardContainer}>
+            <View style={styles.cardNumberRow}>
+              <Text style={styles.cardNumberText}>{displayCardNumber}</Text>
+
+              <TouchableOpacity onPress={() => setShowCardNumber(!showCardNumber)}>
+                <Ionicons
+                  name={showCardNumber ? "eye-off-outline" : "eye-outline"}
+                  size={22}
+                  color="#FFFFFF"/>
+              </TouchableOpacity>
             </View>
-            <View>
-              <Text style={styles.cardLabel}>Expiry date</Text>
-              <Text style={styles.cardValue}>{accountData.expiryDate}</Text>
+
+            <View style={styles.cardFooter}>
+              <View>
+                <Text style={styles.cardLabel}>Card Holder Name</Text>
+                <Text style={styles.cardValue}>
+                  {selectedCard?.fullName}
+                </Text>
+              </View>
+
+              <View>
+                <Text style={styles.cardLabel}>Expiry date</Text>
+                <Text style={styles.cardValue}>
+                  {selectedCard?.expiryDate}
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
         {/* Detail Information Section */}
         <View style={styles.sectionHeaderContainer}>
@@ -98,37 +153,37 @@ const AccountScreen = ({ navigation }) => {
 
         <View style={styles.formGroup}>
           <Text style={styles.inputLabel}>Name</Text>
-          <TextInput 
+          <TextInput
             style={styles.textInput}
-            value={accountData.name}
-            editable={false} 
+            value={selectedCard?.fullName}
+            editable={false}
           />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.inputLabel}>Phone Number</Text>
-          <TextInput 
+          <TextInput
             style={styles.textInput}
-            value={accountData.phoneNumber}
-            editable={false} 
+            value={selectedCard?.phoneNumber}
+            editable={false}
           />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.inputLabel}>E-mail</Text>
-          <TextInput 
+          <TextInput
             style={styles.textInput}
-            value={accountData.email}
-            editable={false} 
+            value={email}
+            editable={false}
           />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.inputLabel}>Home Address</Text>
-          <TextInput 
+          <TextInput
             style={styles.textInput}
-            value={accountData.homeAddress}
-            editable={false} 
+            value={selectedCard?.homeAddress}
+            editable={false}
           />
         </View>
 
@@ -170,7 +225,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     justifyContent: 'space-between',
-    backgroundColor: '#4F46E5',
+    backgroundColor: '#5C75F0',
   },
   cardNumberRow: {
     flexDirection: 'row',

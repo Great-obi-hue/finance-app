@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useFocusEffect } from "@react-navigation/native";
 import {
     StyleSheet,
     Text,
@@ -8,10 +9,14 @@ import {
     StatusBar,
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons, Feather } from '@expo/vector-icons';
-import { fetchUserData } from '../services/financeService';
+import { Ionicons } from '@expo/vector-icons';
+import {
+    fetchGreeting,
+    fetchUserData,
+} from "../services/financeService";
 
-export default function HomeScreen({ navigation })  {
+
+export default function HomeScreen({ navigation }) {
     const [userData, setUserData] = useState({
         greetingName: null,
         cardHolder: null,
@@ -23,19 +28,25 @@ export default function HomeScreen({ navigation })  {
 
     const loadData = async () => {
         setLoading(true);
-        const data = await fetchUserData();
-        if (data) {
-            setUserData(data);
-        }
+
+        const greeting = await fetchGreeting();
+        const card = await fetchUserData();
+
+        setUserData({
+            ...card,
+            ...greeting,
+        });
+
         setLoading(false);
     };
 
 
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
+    useFocusEffect(
+        React.useCallback(() => {
+            loadData();
+        }, [])
+    );
     // Quick action buttons list - updated action key for Report
     const actions = [
         { id: '1', title: 'Account\nand Card', icon: 'wallet-outline', color: '#3629B7', action: 'Account' },
@@ -46,16 +57,16 @@ export default function HomeScreen({ navigation })  {
         { id: '6', title: 'Credit\ncard', icon: 'card-outline', color: '#F37E00', action: 'Cards' },
         { id: '7', title: 'Transaction\nreport', icon: 'newspaper-outline', color: '#3629B7', action: 'TransactionReport' },
     ];
-const handleActionPress = (actionName) => {
-    if (actionName) {
-        navigation.navigate(actionName);
-    }
-};
-
-    const handleHomeTap = () => {
-        // If already on Home, trigger a fresh data reload
-        loadData();
+    const handleActionPress = (actionName) => {
+        if (actionName) {
+            navigation.navigate(actionName);
+        }
     };
+
+    // const handleHomeTap = () => {
+    //     // If already on Home, trigger a fresh data reload
+    //     loadData();
+    // };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -67,7 +78,7 @@ const handleActionPress = (actionName) => {
                 <View style={styles.header}>
                     <Text style={styles.greetingTitle}>Welcome,</Text>
                     <Text style={styles.greetingName}>
-                        {loading ? 'Gega' : (userData.greetingName ?? '--')}
+                        {loading ? "Unknown" : (userData.greetingName ?? "--")}
                     </Text>
                 </View>
 
@@ -81,7 +92,7 @@ const handleActionPress = (actionName) => {
 
                         <View style={styles.cardHeader}>
                             <Text style={styles.cardName}>
-                                {loading ? 'Gega Smith' : (userData.cardHolder ?? '--')}
+                                {loading ? "Gega Smith" : (userData.cardHolder ?? "--")}
                             </Text>
                             <Text style={styles.cardTier}>
                                 {loading ? '--' : (userData.tier ?? '--')}
@@ -95,10 +106,10 @@ const handleActionPress = (actionName) => {
                                 </Text>
                                 <Text style={styles.cardBalance}>
                                     {loading
-                                        ? '--'
-                                        : userData.balance !== null
-                                            ? `$${userData.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
-                                            : '--'}
+                                        ? "--"
+                                        : `$${Number(userData.balance ?? 0).toLocaleString("en-US", {
+                                            minimumFractionDigits: 2,
+                                        })}`}
                                 </Text>
                             </View>
                             <Text style={styles.visaText}>VISA</Text>
