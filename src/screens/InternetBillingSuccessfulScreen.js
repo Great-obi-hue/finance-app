@@ -6,14 +6,13 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
 // Adjust this path to wherever "Illustration 2.svg" actually lives in your assets folder
 import SuccessIllustration from '../../assets/icons/Illustration 2.svg';
 
-const InternetBillingSuccessfulScreen = ({ navigation }) => {
+export default function InternetBillingSuccessfulScreen({ navigation }) {
   const { theme } = useTheme();
 
   const handleConfirm = () => {
@@ -23,21 +22,13 @@ const InternetBillingSuccessfulScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Feather name="chevron-left" size={28} color="#1A1A2E" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Internet bill</Text>
-      </View>
-
       <View style={styles.content}>
         <View style={styles.illustrationWrapper}>
           <SuccessIllustration width={280} height={220} />
         </View>
 
-        <Text style={styles.successTitle}>Transaction successfully!</Text>
-        <Text style={styles.successSubtitle}>You've pay your internet bill!</Text>
+        <Text style={styles.successTitle}>Transaction successful!</Text>
+        <Text style={styles.successSubtitle}>You've paid your internet bill!</Text>
 
         <TouchableOpacity activeOpacity={0.85} onPress={handleConfirm} style={styles.confirmWrapper}>
           <LinearGradient
@@ -59,26 +50,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FAFAFF',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1A1A2E',
-    marginLeft: 12,
-  },
   content: {
     flex: 1,
     paddingHorizontal: 20,
     alignItems: 'center',
+    justifyContent: 'center', // Centers the content vertically since the header is gone
   },
   illustrationWrapper: {
-    marginTop: 32,
     marginBottom: 24,
     alignItems: 'center',
   },
@@ -110,4 +88,3 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
-export default InternetBillingSuccessfulScreen;

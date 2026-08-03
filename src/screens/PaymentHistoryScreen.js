@@ -1,6 +1,4 @@
-
-
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,128 +8,80 @@ import {
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { db, auth } from '../config/firebase';
+import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 
 const TABS = ['Electric', 'Water', 'Internet'];
 
-// TODO (Firebase/Backend): This screen currently uses hardcoded mock data below because
-// src/config/firebase.js is not set up yet (no `auth` or `db` exports as of now).
-//
-// Once firebase.js is ready (Firebase app initialized, `auth` and `db` exported),
-// replace the TRANSACTIONS array + useState below with a live Firestore fetch:
-//
-//   import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-//   import { db, auth } from '../config/firebase';
-//   import { useFocusEffect } from '@react-navigation/native';
-//
-//   const [transactions, setTransactions] = useState([]);
-//   const [loading, setLoading] = useState(true);
-//
-//   const fetchTransactions = useCallback(async () => {
-//     const currentUser = auth.currentUser;
-//     if (!currentUser) return setTransactions([]);
-//     const q = query(
-//       collection(db, 'transactions'),
-//       where('userId', '==', currentUser.uid),
-//       orderBy('date', 'desc')
-//     );
-//     const snapshot = await getDocs(q);
-//     setTransactions(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
-//   }, []);
-//
-//   useFocusEffect(useCallback(() => { fetchTransactions(); }, [fetchTransactions]));
-//
-// Each transaction document should be created in Firestore right when a payment
-// succeeds — in the handlePay function of ElectricityBillingConfirmScreen.js,
-// WaterBillingConfirmScreen.js, and InternetBillingConfirmScreen.js — with fields:
-// { userId, billType, month, date, status, company, amount }
-const TRANSACTIONS = [
-  {
-    id: '1',
-    billType: 'Internet',
-    month: 'October',
-    date: '30/10/2019',
-    status: 'Unsuccessfully',
-    company: 'Capi Telecom',
-    amount: 50,
-  },
-  {
-    id: '2',
-    billType: 'Internet',
-    month: 'September',
-    date: '30/10/2019',
-    status: 'Successfully',
-    company: 'Glo',
-    amount: 50,
-  },
-  {
-    id: '3',
-    billType: 'Internet',
-    month: 'August',
-    date: '30/10/2019',
-    status: 'Successfully',
-    company: 'MTN',
-    amount: 50,
-  },
-  {
-    id: '4',
-    billType: 'Internet',
-    month: 'July',
-    date: '30/10/2019',
-    status: 'Successfully',
-    company: 'Airtel Nigeriia',
-    amount: 50,
-  },
-  {
-    id: '5',
-    billType: 'Internet',
-    month: 'June',
-    date: '30/10/2019',
-    status: 'Successfully',
-    company: 'Capi Telecom',
-    amount: 50,
-  },
-  {
-    id: '6',
-    billType: 'Electric',
-    month: 'October',
-    date: '28/10/2019',
-    status: 'Successfully',
-    company: 'Ikeja Electric',
-    amount: 5000,
-  },
-  {
-    id: '7',
-    billType: 'Electric',
-    month: 'September',
-    date: '28/09/2019',
-    status: 'Successfully',
-    company: 'Ikeja Electric',
-    amount: 5000,
-  },
-  {
-    id: '8',
-    billType: 'Water',
-    month: 'October',
-    date: '25/10/2019',
-    status: 'Successfully',
-    company: 'Lagos Water Corporation',
-    amount: 3000,
-  },
-  {
-    id: '9',
-    billType: 'Water',
-    month: 'September',
-    date: '25/09/2019',
-    status: 'Unsuccessfully',
-    company: 'Lagos Water Corporation',
-    amount: 3000,
-  },
-];
-
 export default function PaymentHistoryScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState('Internet');
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredTransactions = TRANSACTIONS.filter((t) => t.billType === activeTab);
+  const fetchTransactions = useCallback(async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setTransactions([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const q = query(
+        collection(db, 'transactions'),
+        where('userId', '==', currentUser.uid),
+        orderBy('createdAt', 'desc')
+      );
+      const snapshot = await getDocs(q);
+      const fetched = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        
+        // Map database fields to the UI expectations
+        // Handles variations across electric, water, and internet documents
+        const billTypeField = data.type ? data.type.toLowerCase() : 'internet';
+        let mappedType = 'Internet';
+        if (billTypeField.includes('electric') || billTypeField.includes('electricity')) {
+          mappedType = 'Electric';
+        } else if (billTypeField.includes('water')) {
+          mappedType = 'Water';
+        }
+
+        // Determine company/provider name based on available fields
+        const companyName = data.company || data.electricityCompany || data.waterBoard || data.network || 'Provider';
+
+        // Format month or fallback from timestamp/date
+        const transactionDate = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+        const monthName = data.month || transactionDate.toLocaleString('default', { month: 'long' });
+        const dateString = data.date || `${String(transactionDate.getDate()).padStart(2, '0')}/${String(transactionDate.getMonth() + 1).padStart(2, '0')}/${transactionDate.getFullYear()}`;
+
+        return {
+          id: doc.id,
+          billType: mappedType,
+          month: monthName,
+          date: dateString,
+          status: data.status === 'successful' ? 'Successfully' : 'Unsuccessfully',
+          company: companyName,
+          amount: data.total || data.amount || 0,
+        };
+      });
+
+      setTransactions(fetched);
+    } catch (error) {
+      console.error('Error fetching transactions:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchTransactions();
+    }, [fetchTransactions])
+  );
+
+  const filteredTransactions = transactions.filter((t) => t.billType === activeTab);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -167,7 +117,9 @@ export default function PaymentHistoryScreen({ navigation }) {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>No {activeTab.toLowerCase()} payments yet.</Text>
+            <Text style={styles.emptyText}>
+              {loading ? 'Loading history...' : `No ${activeTab.toLowerCase()} payments yet.`}
+            </Text>
           </View>
         }
         renderItem={({ item }) => {
@@ -194,7 +146,7 @@ export default function PaymentHistoryScreen({ navigation }) {
 
                 <View style={styles.cardColumn}>
                   <Text style={styles.cardLabel}>Amount</Text>
-                  <Text style={styles.cardAmount}>${item.amount}</Text>
+                  <Text style={styles.cardAmount}>₦{item.amount.toLocaleString()}</Text>
                 </View>
               </View>
 

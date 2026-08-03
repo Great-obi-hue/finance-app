@@ -10,14 +10,18 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
-// TODO (Firebase): replace this hardcoded list with networks fetched from Firestore
-// e.g. a "networks" collection — each doc: { id, name }
+// Firebase imports
+import { auth, db } from '../config/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+
 const NETWORKS = [
   { id: '1', name: 'Airtel' },
   { id: '2', name: 'MTN' },
@@ -38,6 +42,7 @@ export default function InternetBillingScreen({ navigation }) {
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [isOthersSelected, setIsOthersSelected] = useState(false);
   const [customAmount, setCustomAmount] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const isPhoneValid = phoneNumber.length === PHONE_NUMBER_LENGTH;
 
@@ -69,16 +74,42 @@ export default function InternetBillingScreen({ navigation }) {
     setSelectedAmount(null);
   };
 
-  const handleCheck = () => {
+  const handleCheck = async () => {
     if (!isFormValid) return;
 
-    // TODO (Firebase): verify phone number / process data bundle purchase against Firestore/backend here,
-    // then navigate on success (or show an error if invalid)
-    navigation.navigate('InternetBillingConfirm', {
-      network: network.name,
-      phoneNumber,
-      amount: finalAmount,
-    });
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // Save transaction data to Firestore under the 'transactions' collection linked to the user's ID
+      const transactionData = {
+        userId: currentUser.uid,
+        network: network.name,
+        phoneNumber: phoneNumber,
+        amount: finalAmount,
+        type: 'Internet Billing',
+        createdAt: serverTimestamp(),
+      };
+
+      const docRef = await addDoc(collection(db, 'transactions'), transactionData);
+      setLoading(false);
+
+      // Navigate to confirmation page, passing document ID and form fields
+      navigation.navigate('InternetBillingConfirm', {
+        transactionId: docRef.id,
+        network: network.name,
+        phoneNumber,
+        amount: finalAmount,
+      });
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Error', error.message || 'Failed to process transaction.');
+    }
   };
 
   return (
@@ -128,64 +159,70 @@ export default function InternetBillingScreen({ navigation }) {
               maxLength={PHONE_NUMBER_LENGTH}
             />
 
-            {/* Quick amount select */}
+            {/* Quick amount select / Dynamic "Others" input switcher */}
             <Text style={styles.label}>
               Choose <Text style={styles.labelBold}>amount</Text>
             </Text>
-            <View style={styles.amountRow}>
-              {AMOUNTS.map((amount) => {
-                const isSelected = !isOthersSelected && selectedAmount === amount;
-                return (
-                  <TouchableOpacity
-                    key={amount}
-                    style={[
-                      styles.amountChip,
-                      isSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectPreset(amount)}
-                  >
-                    <Text
-                      style={[
-                        styles.amountChipText,
-                        isSelected && styles.amountChipTextSelected,
-                      ]}
-                    >
-                      ₦{amount.toLocaleString()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[
-                  styles.amountChip,
-                  isOthersSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
-                ]}
-                activeOpacity={0.8}
-                onPress={handleSelectOthers}
-              >
-                <Text
-                  style={[
-                    styles.amountChipText,
-                    isOthersSelected && styles.amountChipTextSelected,
-                  ]}
-                >
-                  Others
-                </Text>
-              </TouchableOpacity>
-            </View>
 
-            {/* Custom amount input — only shows when "Others" is selected */}
-            {isOthersSelected && (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter amount"
-                placeholderTextColor="#B3B3BD"
-                keyboardType="number-pad"
-                value={customAmount}
-                onChangeText={handleCustomAmountChange}
-                autoFocus
-              />
+            {isOthersSelected ? (
+              /* Custom amount input with swipe-back link replacing preset buttons */
+              <View style={styles.customInputWrapper}>
+                <TextInput
+                  style={[styles.input, { marginBottom: 8 }]}
+                  placeholder="Enter amount"
+                  placeholderTextColor="#B3B3BD"
+                  keyboardType="number-pad"
+                  value={customAmount}
+                  onChangeText={handleCustomAmountChange}
+                  autoFocus
+                />
+                <TouchableOpacity
+                  style={styles.backToPresetsButton}
+                  onPress={() => {
+                    setIsOthersSelected(false);
+                    setCustomAmount('');
+                  }}
+                >
+                  <Text style={styles.backToPresetsText}>Choose from options</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              /* Preset Amount chips & Others button */
+              <View style={styles.amountRow}>
+                {AMOUNTS.map((amount) => {
+                  const isSelected = selectedAmount === amount;
+                  return (
+                    <TouchableOpacity
+                      key={amount}
+                      style={[
+                        styles.amountChip,
+                        isSelected && {
+                          backgroundColor: theme.gradientColors ? theme.gradientColors[0] : (theme.primaryColor || '#2563EB'),
+                          borderColor: theme.gradientColors ? theme.gradientColors[0] : (theme.primaryColor || '#2563EB'),
+                        },
+                      ]}
+                      activeOpacity={0.8}
+                      onPress={() => handleSelectPreset(amount)}
+                    >
+                      <Text
+                        style={[
+                          styles.amountChipText,
+                          isSelected && styles.amountChipTextSelected,
+                        ]}
+                      >
+                        ₦{amount.toLocaleString()}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={styles.amountChip}
+                  activeOpacity={0.8}
+                  onPress={handleSelectOthers}
+                >
+                  <Text style={styles.amountChipText}>Others</Text>
+                </TouchableOpacity>
+              </View>
             )}
 
             <Text style={styles.helperText}>
@@ -194,8 +231,8 @@ export default function InternetBillingScreen({ navigation }) {
 
             {/* Check button */}
             <TouchableOpacity
-              activeOpacity={isFormValid ? 0.8 : 1}
-              disabled={!isFormValid}
+              activeOpacity={isFormValid && !loading ? 0.8 : 1}
+              disabled={!isFormValid || loading}
               onPress={handleCheck}
             >
               {isFormValid ? (
@@ -205,7 +242,11 @@ export default function InternetBillingScreen({ navigation }) {
                   end={{ x: 1, y: 0 }}
                   style={styles.checkButton}
                 >
-                  <Text style={styles.checkButtonText}>Check</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.checkButtonText}>Check</Text>
+                  )}
                 </LinearGradient>
               ) : (
                 <View style={[styles.checkButton, styles.checkButtonDisabled]}>
@@ -339,6 +380,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   amountChipText: {
     fontSize: 14,
@@ -347,6 +389,18 @@ const styles = StyleSheet.create({
   },
   amountChipTextSelected: {
     color: '#FFFFFF',
+  },
+  customInputWrapper: {
+    marginBottom: 12,
+  },
+  backToPresetsButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  backToPresetsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563EB',
   },
   helperText: {
     fontSize: 12,

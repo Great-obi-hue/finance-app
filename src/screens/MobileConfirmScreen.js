@@ -1,22 +1,99 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
+// Firebase / Firestore imports
+import { db } from '../config/firebase';
+import { collection, getDocs, query, orderBy, limit, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+
 const MobileConfirmScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
 
-  // Retrieve params passed from MobileRechargeScreen (with fallback defaults)
-  const { account = '**** **** 6789', recipient = '+8564757899', initialAmount = '$1000' } = route?.params || {};
+  const [loading, setLoading] = useState(true);
+  const [transactionId, setTransactionId] = useState(null);
+  
+  const [accountValue, setAccountValue] = useState('');
+  const [toValue, setToValue] = useState('');
+  const [amountValue, setAmountValue] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
 
-  const [toValue, setToValue] = useState(recipient);
-  const [amountValue, setAmountValue] = useState(initialAmount);
+  // Fetch the latest transaction written by the previous screen from the 'transactions' collection
+  useEffect(() => {
+    const fetchLatestTransaction = async () => {
+      try {
+        const q = query(collection(db, 'transactions'), orderBy('createdAt', 'desc'), limit(1));
+        const querySnapshot = await getDocs(q);
 
-  const handleConfirm = () => {
-navigation.navigate('MobileSuccessful');
+        if (!querySnapshot.empty) {
+          const docSnap = querySnapshot.docs[0];
+          const data = docSnap.data();
+
+          setTransactionId(docSnap.id);
+          setAccountValue(data.accountNumber || '');
+          setToValue(data.phoneNumber || '');
+          setAmountValue(data.amount ? String(data.amount) : '');
+        } else {
+          // Fallback to route params if no document found in collection
+          const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
+          setAccountValue(account);
+          setToValue(recipient);
+          setAmountValue(initialAmount);
+        }
+      } catch (error) {
+        console.error("Error reading from transactions collection:", error);
+        // Fallback to route params on error
+        const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
+        setAccountValue(account);
+        setToValue(recipient);
+        setAmountValue(initialAmount);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchLatestTransaction();
+  }, []);
+
+  // Update the latest transaction record in the collection with any edited inputs before confirming
+  const handleConfirm = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+
+    try {
+      if (transactionId) {
+        const transactionRef = doc(db, 'transactions', transactionId);
+        await updateDoc(transactionRef, {
+          accountNumber: accountValue,
+          phoneNumber: toValue,
+          amount: amountValue,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      navigation.navigate('MobileSuccessful', {
+        account: accountValue,
+        recipient: toValue,
+        amount: amountValue,
+      });
+    } catch (error) {
+      Alert.alert("Error", "Could not update transaction details in database.");
+    } finally {
+      setIsUpdating(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+        <View style={[styles.container, styles.centerLoader, { backgroundColor: theme.background }]}>
+          <ActivityIndicator size="large" color="#4c669f" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
@@ -37,11 +114,11 @@ navigation.navigate('MobileSuccessful');
           <Text style={[styles.sectionLabel, { color: theme.text, marginTop: 10 }]}>From</Text>
           <TextInput
             style={[styles.input, styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-            value={account}
+            value={accountValue}
             editable={false}
           />
 
-          {/* To Field (Editable) */}
+          {/* To Field (Editable & synced with collection) */}
           <Text style={[styles.sectionLabel, { color: theme.text }]}>To</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
@@ -52,7 +129,7 @@ navigation.navigate('MobileSuccessful');
             placeholderTextColor="#9CA3AF"
           />
 
-          {/* Amount Field (Editable) */}
+          {/* Amount Field (Editable & synced with collection) */}
           <Text style={[styles.sectionLabel, { color: theme.text }]}>Amount</Text>
           <TextInput
             style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
@@ -64,14 +141,18 @@ navigation.navigate('MobileSuccessful');
           />
 
           {/* Confirm Button */}
-          <TouchableOpacity onPress={handleConfirm} style={styles.buttonWrapper}>
+          <TouchableOpacity disabled={isUpdating} onPress={handleConfirm} style={styles.buttonWrapper}>
             <LinearGradient
               colors={theme.gradientColors}
               start={{ x: 0, y: 1 }}
               end={{ x: 1, y: 0 }}
               style={styles.confirmButton}
             >
-              <Text style={styles.confirmTextActive}>Confirm</Text>
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.confirmTextActive}>Confirm</Text>
+              )}
             </LinearGradient>
           </TouchableOpacity>
 
@@ -87,6 +168,10 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+  },
+  centerLoader: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   header: {
     flexDirection: 'row',

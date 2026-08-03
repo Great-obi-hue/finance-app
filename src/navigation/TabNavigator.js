@@ -4,11 +4,11 @@ import { Text } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 
-import HomeScreen from "../screens/HomeScreen";
 import SearchStack from "../services/SearchStack";
 import MessageScreen from "../screens/MessagesScreen";
 import SettingsStack from "../services/SettingsStack";
 import CustomTabBar from "./CustomTabBar";
+import HomeStack from "../services/HomeStack";
 
 const Tab = createBottomTabNavigator();
 
@@ -60,7 +60,7 @@ const TabNavigator = () => {
           ) : null,
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Home" component={HomeStack} />
       <Tab.Screen name="Search" component={SearchStack} />
       <Tab.Screen name="News" component={MessageScreen} />
       <Tab.Screen name="Settings" component={SettingsStack} />

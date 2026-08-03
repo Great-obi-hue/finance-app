@@ -8,7 +8,7 @@ import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.sv
 const WithdrawalSuccessfulScreen = ({ navigation }) => {
   const handleConfirm = () => {
     // Navigate back to home or card management section
-    navigation.navigate('Home');
+    navigation.navigate('Tabs');
   };
 
   return (
@@ -26,7 +26,7 @@ const WithdrawalSuccessfulScreen = ({ navigation }) => {
 
           {/* Success Subtext */}
           <Text style={styles.successSubtitle}>
-            You have successfully withdrawn money! Please check the balance in the card management section.
+            You have successfully withdrawn money! Please check the balance in the Account section.
           </Text>
 
           {/* Confirm Button with Dynamic Gradient */}

@@ -9,7 +9,7 @@ const MobileSuccessfulScreen = ({ navigation }) => {
   const { theme } = useTheme();
 
   const handleConfirm = () => {
-    navigation.navigate('Home');
+    navigation.navigate('Tabs');
   };
 
   return (
@@ -23,11 +23,11 @@ const MobileSuccessfulScreen = ({ navigation }) => {
           </View>
 
           {/* Success Title */}
-          <Text style={[styles.successTitle, { color: theme.text }]}>Recharge success!</Text>
+          <Text style={[styles.successTitle, { color: theme.text }]}>Recharge successful!</Text>
 
           {/* Success Subtext */}
           <Text style={[styles.successSubtitle, { color: '#9CA3AF' }]}>
-            You have successfully paid mobile prepaid!
+            You have successfully paid mobile recharge!
           </Text>
 
           {/* Confirm Button with Dynamic Gradient */}

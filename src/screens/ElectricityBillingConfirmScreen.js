@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   Modal,
   FlatList,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
@@ -14,37 +16,147 @@ import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
 
-const TAX_RATE = 0.1; // 10%
+// Firebase imports
+import { auth, db } from '../config/firebase';
+import { collection, addDoc, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
 
-// TODO (Firebase/Backend): replace this hardcoded list with the user's saved cards
-// fetched from Firestore/backend — each doc: { id, last4, label }
-const CARDS = [
-  { id: '1', label: '4411 0000 1234' },
-  { id: '2', label: '5241 8800 5678' },
-  { id: '3', label: '6011 4321 9087' },
-];
+const TAX_RATE = 0.1; // 10%
 
 export default function ElectricityBillingConfirmScreen({ route, navigation }) {
   const { theme } = useTheme();
-  const { company, meterNumber, amount } = route.params;
 
-  const [selectedCard, setSelectedCard] = useState(CARDS[0]);
+  const params = route?.params || {};
+  const rawCompany = params.company;
+  const { meterNumber = 'N/A', amount = 0 } = params;
+
+  // Handle company whether passed as string or object
+  const company = typeof rawCompany === 'object' && rawCompany !== null
+    ? (rawCompany.name || rawCompany.companyName || 'Electric Company')
+    : (rawCompany || 'Electric Company');
+
+  const [cards, setCards] = useState([]);
+  const [selectedCard, setSelectedCard] = useState(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [fetchingCards, setFetchingCards] = useState(true);
 
-  const tax = amount * TAX_RATE;
-  const total = amount + tax;
+  const tax = Number(amount) * TAX_RATE;
+  const total = Number(amount) + tax;
   const paymentDate = dayjs().format('DD/MM/YYYY');
 
-  const handlePay = () => {
-    // TODO (Firebase/Backend): process payment using selectedCard here
-    navigation.navigate('ElectricityBillingSuccessful', {
-      company,
-      meterNumber,
-      amount,
-      tax,
-      total,
-    });
+  // Fetch cards/accounts from Firestore for the current user
+  useEffect(() => {
+    const fetchUserCards = async () => {
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        setFetchingCards(false);
+        return;
+      }
+
+      try {
+        /*
+          ==========================================================================
+          CHANGELOG COMMENT:
+          Change 'user_cards' to your actual Firestore collection name.
+          Change 'userId' and 'label' fields to match your database field schema.
+          ==========================================================================
+        */
+        const cardsQuery = query(
+          collection(db, 'user_cards'),
+          where('userId', '==', currentUser.uid)
+        );
+
+        const querySnapshot = await getDocs(cardsQuery);
+        const fetchedCards = [];
+
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          fetchedCards.push({
+            id: doc.id,
+            label: data.label || data.cardNumber || 'Card', // Database field containing the account/card number
+          });
+        });
+
+        setCards(fetchedCards);
+        if (fetchedCards.length > 0) {
+          setSelectedCard(fetchedCards[0]);
+        }
+      } catch (error) {
+        console.error('Error fetching cards:', error);
+        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
+      } finally {
+        setFetchingCards(false);
+      }
+    };
+
+    fetchUserCards();
+  }, []);
+
+  const handlePay = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      return;
+    }
+
+    if (!selectedCard) {
+      Alert.alert('Error', 'Please select a payment card or account.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // Save transaction data with status set to 'successful', tax, and total
+      const transactionData = {
+        userId: currentUser.uid,
+        company,
+        meterNumber,
+        amount: Number(amount),
+        tax,
+        total,
+        accountUsed: selectedCard.label,
+        type: 'electric',
+        status: 'successful',
+        createdAt: serverTimestamp(),
+      };
+
+      await addDoc(collection(db, 'transactions'), transactionData);
+      setLoading(false);
+
+      navigation.navigate('ElectricityBillingSuccessful', {
+        company,
+        meterNumber,
+        amount,
+        tax,
+        total,
+      });
+    } catch (error) {
+      setLoading(false);
+
+      // Record failed transaction status on error
+      try {
+        await addDoc(collection(db, 'transactions'), {
+          userId: currentUser.uid,
+          company,
+          meterNumber,
+          amount: Number(amount),
+          tax,
+          total,
+          accountUsed: selectedCard ? selectedCard.label : 'N/A',
+          status: 'failed',
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.error(err);
+      }
+
+      Alert.alert('Payment Failed', error.message || 'An error occurred while processing your payment.');
+    }
   };
+
+  // Condition to check if dropdown/modal should be interactive (more than 1 account)
+  const canSelectCard = cards.length > 1;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -73,7 +185,7 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Amount</Text>
-            <Text style={[styles.rowValueBlue, { color: theme.primaryColor }]}>₦{amount.toLocaleString()}</Text>
+            <Text style={[styles.rowValueBlue, { color: theme.primaryColor }]}>₦{Number(amount).toLocaleString()}</Text>
           </View>
 
           <View style={styles.row}>
@@ -94,61 +206,81 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* Card number dropdown */}
+        {/* Account / Card dropdown (only opens modal if cards.length > 1) */}
         <TouchableOpacity
           style={styles.dropdown}
-          activeOpacity={0.7}
-          onPress={() => setDropdownOpen(true)}
+          activeOpacity={canSelectCard ? 0.7 : 1}
+          onPress={() => {
+            if (canSelectCard) {
+              setDropdownOpen(true);
+            }
+          }}
         >
-          <Text style={styles.dropdownText}>{selectedCard.label}</Text>
-          <Feather name="chevron-down" size={20} color="#9A9AA5" />
+          {fetchingCards ? (
+            <ActivityIndicator size="small" color="#1A1A2E" />
+          ) : (
+            <Text style={styles.dropdownText}>
+              {selectedCard ? selectedCard.label : 'No cards available'}
+            </Text>
+          )}
+          {canSelectCard && <Feather name="chevron-down" size={20} color="#9A9AA5" />}
         </TouchableOpacity>
 
         {/* Pay the bill button */}
-        <TouchableOpacity activeOpacity={0.85} onPress={handlePay}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          disabled={loading || fetchingCards || !selectedCard}
+          onPress={handlePay}
+        >
           <LinearGradient
             colors={theme.gradientColors}
-            start={{ x: 0, y: 0 }}
+            start={{ x: 0, y: 1 }}
             end={{ x: 1, y: 0 }}
-            style={styles.payButton}
+            style={[styles.payButton, (!selectedCard || fetchingCards) && { opacity: 0.6 }]}
           >
-            <Text style={styles.payButtonText}>Pay the bill</Text>
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.payButtonText}>Pay the bill</Text>
+            )}
           </LinearGradient>
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Card selection modal */}
-      <Modal
-        visible={dropdownOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDropdownOpen(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setDropdownOpen(false)}
+      {/* Card selection modal (Only rendered/accessible if more than 1 card exists) */}
+      {canSelectCard && (
+        <Modal
+          visible={dropdownOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setDropdownOpen(false)}
         >
-          <View style={styles.modalContent}>
-            <FlatList
-              data={CARDS}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.modalItem}
-                  onPress={() => {
-                    setSelectedCard(item);
-                    setDropdownOpen(false);
-                  }}
-                >
-                  <Text style={styles.modalItemText}>{item.label}</Text>
-                </TouchableOpacity>
-              )}
-              ItemSeparatorComponent={() => <View style={styles.modalSeparator} />}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
+          <TouchableOpacity
+            style={styles.modalOverlay}
+            activeOpacity={1}
+            onPress={() => setDropdownOpen(false)}
+          >
+            <View style={styles.modalContent}>
+              <FlatList
+                data={cards}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={styles.modalItem}
+                    onPress={() => {
+                      setSelectedCard(item);
+                      setDropdownOpen(false);
+                    }}
+                  >
+                    <Text style={styles.modalItemText}>{item.label}</Text>
+                  </TouchableOpacity>
+                )}
+                ItemSeparatorComponent={() => <View style={styles.modalSeparator} />}
+              />
+            </View>
+          </TouchableOpacity>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }

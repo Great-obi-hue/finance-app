@@ -36,7 +36,8 @@ const LandingScreen = ({ navigation }) => {
       {/* 3. Bottom Wave SVG */}
       <BottomWavesSvg
         width={width}
-        height={180}
+        height={130}
+        preserveAspectRatio="none"
         style={styles.bottomWaveImage}
       />
 
@@ -46,10 +47,9 @@ const LandingScreen = ({ navigation }) => {
 
           {/* Text Section */}
           <View style={styles.textSection}>
-            <Text style={styles.title}>Jane Cooper</Text>
+            <Text style={styles.title}>FynZo</Text>
             <Text style={styles.subtitle}>
-              Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam,
-            </Text>
+              Empower your smart financial management, offering seamless tracking, secure transactions, and effortless budgeting for your daily needs.            </Text>
           </View>
 
           {/* Action Button */}

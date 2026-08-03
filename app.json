@@ -3,6 +3,13 @@
     "name": "finance-app",
     "slug": "finance-app",
     "version": "1.0.0",
+
+    "splash": {
+      "image": "./assets/images/fynzo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+
     "android": {
       "package": "com.anonymous.financeapp",
       "adaptiveIcon": {

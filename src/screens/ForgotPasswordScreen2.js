@@ -1,41 +1,93 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import emailjs from '@emailjs/react-native';
 
 // Import SVGs using your transformer setup
 import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
 
 const { width } = Dimensions.get('window');
 
-const ForgotPasswordScreen2 = ({ navigation }) => {
+const ForgotPasswordScreen2 = ({ route, navigation }) => {
+  // Extract parameters passed from the previous screen
+  const email = route?.params?.email || 'your email';
+  const initialServerOtp = route?.params?.serverOtp;
+
   const [code, setCode] = useState('');
+  const [serverOtp, setServerOtp] = useState(initialServerOtp);
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   // Validation logic: Change password button only active when code field is filled
   const isFormValid = code.trim().length > 0;
 
-  const handleChangePassword = () => {
-    if (isFormValid) {
-      // Navigate to the next screen or success state
-      navigation.navigate('NewPassword');
+  // Step 1: Verify the typed code matches the server/email OTP code
+  const handleChangePassword = async () => {
+    if (!isFormValid) return;
+
+    if (code.trim() !== serverOtp) {
+      Alert.alert('Invalid Code', 'The verification code you entered is incorrect. Please try again.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Code is verified successfully! Proceed to your actual change password screen
+      setLoading(false);
+      navigation.navigate('ChangePasswordScreen', { email: email });
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Error', error.message || 'Something went wrong.');
     }
   };
 
-  const handleResend = () => {
-    // Resend code logic here
+  // Step 2: Handle Resend OTP Code request via EmailJS
+  const handleResend = async () => {
+    setResending(true);
+    try {
+      // Generate a new 6-digit code
+      const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+      const currentTime = new Date().toLocaleTimeString([], { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+
+      const serviceID = 'service_iee1rri';
+      const templateID = 'template_d8y81ow';
+      const publicKey = 'H_T8Ov8MJd8KNU1uK';
+
+      const templateParams = {
+        email: email,
+        passcode: newOtp,
+        time: currentTime,
+      };
+
+      await emailjs.send(serviceID, templateID, templateParams, {
+        publicKey: publicKey,
+      });
+
+      setServerOtp(newOtp);
+      setResending(false);
+      Alert.alert('Code Resent', 'Please check your email inbox for the new verification code.');
+    } catch (error) {
+      setResending(false);
+      Alert.alert('Error', error.text || error.message || 'Failed to resend verification code.');
+    }
   };
 
-  const handleChangePhoneNumber = () => {
+  const handleChangeEmail = () => {
     navigation.goBack();
   };
 
   return (
     <View style={styles.container}>
       {/* Background Gradient */}
-      <LinearGradient 
-        colors={['#4c669f', '#2563EB']} 
-        start={{ x: 0, y: 1 }} 
+      <LinearGradient
+        colors={['#4c669f', '#2563EB']}
+        start={{ x: 0, y: 1 }}
         end={{ x: 1, y: 0 }}
         style={StyleSheet.absoluteFillObject}
       />
@@ -52,7 +104,7 @@ const ForgotPasswordScreen2 = ({ navigation }) => {
         {/* White Card Container Layer */}
         <View style={styles.cardContainer}>
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            
+
             {/* Input Label */}
             <Text style={styles.inputLabel}>Type a code</Text>
 
@@ -60,41 +112,46 @@ const ForgotPasswordScreen2 = ({ navigation }) => {
             <View style={styles.inputRow}>
               <TextInput
                 style={styles.codeInput}
-                placeholder="8422"
+                placeholder="Enter 6-digit code"
                 placeholderTextColor="#9CA3AF"
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
+                autoCapitalize="none"
               />
-              <TouchableOpacity onPress={handleResend} style={styles.resendWrapper}>
+              <TouchableOpacity onPress={handleResend} style={styles.resendWrapper} disabled={resending}>
                 <LinearGradient
                   colors={['#4c669f', '#2563EB']}
                   start={{ x: 0, y: 1 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.resendButton}
                 >
-                  <Text style={styles.resendText}>Resend</Text>
+                  {resending ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.resendText}>Resend</Text>
+                  )}
                 </LinearGradient>
               </TouchableOpacity>
             </View>
 
-            {/* Subtext descriptions */}
+            {/* Subtext descriptions with dynamic email injection */}
             <Text style={styles.infoText}>
-              We texted you a code to verify your phone number <Text style={styles.phoneHighlight}>(+84) 0398829xxx</Text>
+              We emailed you a code to verify your account <Text style={styles.emailHighlight}>({email})</Text>
             </Text>
 
             <Text style={styles.expiryText}>
-              This code will expired 10 minutes after this message. If you don't get a message.
+              This code will expire 15 minutes after this message. If you don't get a message, check your spam folder.
             </Text>
 
-            {/* Change Phone Number Link */}
-            <TouchableOpacity onPress={handleChangePhoneNumber} style={styles.changePhoneContainer}>
-              <Text style={styles.changePhoneText}>Change your phone number</Text>
+            {/* Change Email Link */}
+            <TouchableOpacity onPress={handleChangeEmail} style={styles.changeEmailContainer}>
+              <Text style={styles.changeEmailText}>Change your email address</Text>
             </TouchableOpacity>
 
             {/* Change Password Button with Dynamic Gradient & Activation Logic */}
             <TouchableOpacity
-              disabled={!isFormValid}
+              disabled={!isFormValid || loading}
               onPress={handleChangePassword}
               style={styles.buttonWrapper}
             >
@@ -105,11 +162,15 @@ const ForgotPasswordScreen2 = ({ navigation }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.actionButton}
                 >
-                  <Text style={styles.actionTextActive}>Change password</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.actionTextActive}>Change Password</Text>
+                  )}
                 </LinearGradient>
               ) : (
                 <View style={[styles.actionButton, styles.actionButtonDisabled]}>
-                  <Text style={styles.actionTextDisabled}>Change password</Text>
+                  <Text style={styles.actionTextDisabled}>Change Password</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -118,7 +179,7 @@ const ForgotPasswordScreen2 = ({ navigation }) => {
         </View>
       </SafeAreaView>
 
-      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      {/* Bottom Wave SVG Layer pinned to the absolute bottom */}
       <View style={styles.bottomWaveContainer} pointerEvents="none">
         <BottomWavesSvg 
           width={width} 
@@ -211,6 +272,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
+    minWidth: 85,
   },
   resendText: {
     color: '#FFFFFF',
@@ -223,7 +285,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     lineHeight: 18,
   },
-  phoneHighlight: {
+  emailHighlight: {
     color: '#2563EB',
     fontWeight: '600',
   },
@@ -233,11 +295,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     lineHeight: 18,
   },
-  changePhoneContainer: {
+  changeEmailContainer: {
     alignItems: 'center',
     marginBottom: 20,
   },
-  changePhoneText: {
+  changeEmailText: {
     fontSize: 13,
     fontWeight: '600',
     color: '#2563EB',

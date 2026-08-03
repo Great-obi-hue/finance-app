@@ -13,7 +13,6 @@ const { width } = Dimensions.get('window');
 
 const ChangePasswordSuccessfulScreen = ({ navigation }) => {
   const handleOk = () => {
-    // Navigate back to Login screen
     navigation.navigate('Login');
   };
 
@@ -45,11 +44,11 @@ const ChangePasswordSuccessfulScreen = ({ navigation }) => {
             </View>
 
             {/* Success Title */}
-            <Text style={styles.successTitle}>Change password successfully!</Text>
+            <Text style={styles.successTitle}>Change password successful!</Text>
 
             {/* Success Subtext */}
             <Text style={styles.successSubtitle}>
-              You have successfully change password. Please use the new password when Sign in.
+              You have successfully changed your password. Please use the new password when signing in.
             </Text>
 
             {/* OK Button with Dynamic Gradient */}

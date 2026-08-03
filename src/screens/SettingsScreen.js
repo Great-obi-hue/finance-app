@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Modal, Linking } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Modal, Linking, Alert } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import Icon from 'react-native-vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
+import { auth } from '../config/firebase'; 
 
 const SupportModal = ({ visible, onClose }) => {
 
   const openWhatsApp = () => {
     const phoneNumber = '+2348107181148'; 
-    const url = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent('Hello, I need help with the BigVa app.')}`;
+    const url = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent('Hello, I need help with the FynZo app.')}`;
     Linking.openURL(url).catch(() => alert('WhatsApp not installed'));
     onClose();
   };
 
   const openEmail = () => {
-    Linking.openURL('mailto:obiagbasigreat@gmail.com?subject=BigVa Support Inquiry');
+    Linking.openURL('mailto:obiagbasigreat@gmail.com?subject=FynZo Support Inquiry');
     onClose();
   };
 
@@ -49,10 +51,52 @@ const SupportModal = ({ visible, onClose }) => {
 
 
 const SettingsScreen = ({ navigation }) => {
-  const [isAppInfoModalVisible, setIsAppInfoModalVisible] = useState(false);
   const [isSupportVisible, setIsSupportVisible] = useState(false);
-  const userProfileImage = "https://picsum.photos/200";
-  const userName = "Push Puttichai";
+  
+  // Pulling name and photo from Firebase Auth user profile (or fallback defaults)
+  const currentUser = auth.currentUser;
+  const userName = currentUser?.displayName || "Push Puttichai";
+  const [profileImage, setProfileImage] = useState(currentUser?.photoURL || null);
+
+  // Function to extract initials for new accounts (e.g., "Push Puttichai" -> "PP")
+  const getInitials = (name) => {
+    if (!name) return "U";
+    const parts = name.trim().split(" ");
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return parts[0][0].toUpperCase();
+  };
+
+  // Function to pick image from phone gallery
+  const handlePickImage = async () => {
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    
+    if (!permissionResult.granted) {
+      Alert.alert("Permission Denied", "Permission to access camera roll is required!");
+      return;
+    }
+
+    const pickerResult = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!pickerResult.canceled && pickerResult.assets && pickerResult.assets.length > 0) {
+      setProfileImage(pickerResult.assets[0].uri);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await auth.signOut();
+      navigation.replace('Login');
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -67,10 +111,18 @@ const SettingsScreen = ({ navigation }) => {
 
         {/* Profile Section */}
         <View style={styles.profileContainer}>
-          <Image
-            source={{ uri: userProfileImage }}
-            style={styles.profileImage}
-          />
+          <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
+            {profileImage ? (
+              <Image
+                source={{ uri: profileImage }}
+                style={styles.profileImage}
+              />
+            ) : (
+              <View style={styles.initialsContainer}>
+                <Text style={styles.initialsText}>{getInitials(userName)}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
           <Text style={styles.userName}>{userName}</Text>
         </View>
 
@@ -85,7 +137,7 @@ const SettingsScreen = ({ navigation }) => {
 
         <TouchableOpacity
           style={styles.itemContainer}
-          onPress={() => navigation.navigate('AppInfo')} // Directly navigate to the screen
+          onPress={() => navigation.navigate('AppInfo')} 
         >
           <Text style={styles.itemText}>App Information</Text>
           <Icon name="chevron-forward-outline" size={20} color="#ccc" />
@@ -101,7 +153,16 @@ const SettingsScreen = ({ navigation }) => {
           <Icon name="chevron-forward-outline" size={20} color="#ccc" />
         </TouchableOpacity>
 
-        {/* Put the modal component at the bottom of your render function */}
+        {/* Log Out Option */}
+        <TouchableOpacity
+          style={styles.itemContainer}
+          onPress={handleLogout}
+        >
+          <Text style={[styles.itemText, { color: '#ff4757', fontWeight: '600' }]}>Log Out</Text>
+          <Icon name="log-out-outline" size={20} color="#ff4757" />
+        </TouchableOpacity>
+
+        {/* Support Modal */}
         <SupportModal visible={isSupportVisible} onClose={() => setIsSupportVisible(false)} />
 
       </ScrollView>
@@ -114,11 +175,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff'
   },
-
   scrollContent: {
     paddingBottom: 20
-  }, // Adds a little breathing room at the bottom
-
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,47 +185,53 @@ const styles = StyleSheet.create({
     paddingTop: 65,
     paddingBottom: 20
   },
-
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
     marginLeft: 10
   },
-
   profileContainer: {
     alignItems: 'center',
     marginVertical: 30
   },
-
   profileImage: {
     width: 100,
     height: 100,
     borderRadius: 50,
     backgroundColor: '#ddd'
   },
-
+  initialsContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#4B0082',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  initialsText: {
+    color: '#fff',
+    fontSize: 32,
+    fontWeight: 'bold',
+  },
   userName: {
     marginTop: 10,
     fontSize: 18,
     fontWeight: '600',
     color: '#4B0082'
   },
-
   itemContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center', // Added for better vertical alignment
+    alignItems: 'center',
     paddingVertical: 20,
-    paddingHorizontal: 20, // This gives the text/icon breathing room inside
-    marginHorizontal: 20,  // This pulls the whole row in from the edges
+    paddingHorizontal: 20,
+    marginHorizontal: 20,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0'
   },
-
   itemText: {
     fontSize: 16
   },
-
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -178,7 +243,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 25,
     paddingVertical: 20,
     paddingHorizontal: 20,
-    // Add a max height so it scrolls if the list gets too long
     maxHeight: '80%',
   },
   optionContainer: {
@@ -193,7 +257,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#333',
   },
-
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
@@ -212,16 +275,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#ff4757',
-  },
-
-  section: { 
-    marginTop: 30, 
-    paddingHorizontal: 20 
-  },
-  sectionHeader: { 
-    fontSize: 18, 
-    fontWeight: '700', 
-    marginBottom: 10 
   },
 });
 

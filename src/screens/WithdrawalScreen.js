@@ -1,41 +1,103 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, Modal, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { db, auth } from '../config/firebase';
+import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 
 // Import SVG using your transformer setup
 import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.svg';
 
 const { width } = Dimensions.get('window');
 
-const amounts = ['$10', '$50', '$100', '$150', '$200', 'Other'];
-const accountOptions = [
-  '1900 8988 5456',
-  '1900 8112 5222',
-  '4411 0000 1234',
-  '1900 8988 5456',
-  '1900 8988 5456',
-];
+const amounts = ['₦5,000', '₦10,000', '₦20,000', '₦50,000', '₦100,000', 'Other'];
 
 const WithdrawalScreen = ({ navigation }) => {
-  const [selectedAccount, setSelectedAccount] = useState('');
+  const [selectedAccount, setSelectedAccount] = useState(null);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [selectedAmount, setSelectedAmount] = useState('');
   const [customAmount, setCustomAmount] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [accountOptions, setAccountOptions] = useState([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isOtherSelected = selectedAmount === 'Other';
 
-  // Validation logic: Verify button active when account, phone, and an amount (either grid or custom input) are filled
+  // Fetch account options from Firestore on mount
+  useEffect(() => {
+    const fetchAccounts = async () => {
+      const currentUser = auth.currentUser;
+      if (!currentUser) return;
+
+      try {
+        setLoadingAccounts(true);
+        // ==========================================
+        // REPLACE COLLECTION & FIELD:
+        // Update collection path and field name below if your accounts/cards are stored elsewhere.
+        // Currently fetches from: users/{userId}/cards
+        // Field extracted: cardNumber (or falls back to account/number/etc.)
+        // ==========================================
+        const querySnapshot = await getDocs(collection(db, 'users', currentUser.uid, 'cards'));
+        const accounts = querySnapshot.docs.map(doc => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            cardNumber: data.cardNumber || data.accountNumber || data.number || 'Account',
+            balance: data.balance || '10,000'
+          };
+        });
+        setAccountOptions(accounts);
+      } catch (error) {
+        console.error('Error fetching accounts:', error);
+      } finally {
+        setLoadingAccounts(false);
+      }
+    };
+
+    fetchAccounts();
+  }, []);
+
+  // Validation logic: Verify button active when account, phone, and an amount are filled
   const isFormValid = 
-    selectedAccount.trim().length > 0 && 
+    selectedAccount && 
     phoneNumber.trim().length > 0 && 
     ((selectedAmount.length > 0 && !isOtherSelected) || (isOtherSelected && customAmount.trim().length > 0));
 
-  const handleVerify = () => {
-    if (isFormValid) {
-      // Handle verification or next step navigation here
+  const handleVerify = async () => {
+    if (!isFormValid || isSubmitting) return;
+
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      Alert.alert('Error', 'You must be logged in to withdraw.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const finalAmountValue = isOtherSelected ? customAmount : selectedAmount.replace('₦', '');
+
+      // Save directly to the transactions collection since there is no confirm screen
+      await addDoc(collection(db, 'transactions'), {
+        userId: currentUser.uid,
+        type: 'Withdrawal',
+        company: selectedAccount.cardNumber,
+        amount: Number(finalAmountValue) || 0,
+        total: Number(finalAmountValue) || 0,
+        phoneNumber: phoneNumber,
+        status: 'successful',
+        createdAt: serverTimestamp(),
+      });
+
+      Alert.alert('Success', 'Withdrawal successful!', [
+        { text: 'OK', onPress: () => navigation.goBack() }
+      ]);
+    } catch (error) {
+      console.error('Error saving transaction:', error);
+      Alert.alert('Error', 'Failed to process withdrawal. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -64,14 +126,14 @@ const WithdrawalScreen = ({ navigation }) => {
             onPress={() => setIsModalVisible(true)}
           >
             <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText]}>
-              {selectedAccount ? selectedAccount : 'Choose account/ card'}
+              {selectedAccount ? selectedAccount.cardNumber : 'Choose account/ card'}
             </Text>
             <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
 
           {/* Available Balance indicator if account is selected */}
           {selectedAccount ? (
-            <Text style={styles.balanceText}>Available balance : 10,000$</Text>
+            <Text style={styles.balanceText}>Available balance : ₦{selectedAccount.balance}</Text>
           ) : null}
 
           {/* Phone Number Input */}
@@ -141,7 +203,7 @@ const WithdrawalScreen = ({ navigation }) => {
 
           {/* Verify Button with Dynamic Gradient & Activation Logic */}
           <TouchableOpacity
-            disabled={!isFormValid}
+            disabled={!isFormValid || isSubmitting}
             onPress={handleVerify}
             style={styles.buttonWrapper}
           >
@@ -152,7 +214,11 @@ const WithdrawalScreen = ({ navigation }) => {
                 end={{ x: 1, y: 0 }}
                 style={styles.verifyButton}
               >
-                <Text style={styles.verifyTextActive}>Verify</Text>
+                {isSubmitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.verifyTextActive}>Verify</Text>
+                )}
               </LinearGradient>
             ) : (
               <View style={[styles.verifyButton, styles.verifyButtonDisabled]}>
@@ -182,26 +248,32 @@ const WithdrawalScreen = ({ navigation }) => {
               </View>
 
               {/* Account Options List */}
-              {accountOptions.map((account, index) => {
-                const isSelected = selectedAccount === account;
-                return (
-                  <TouchableOpacity
-                    key={index}
-                    style={styles.modalItem}
-                    onPress={() => {
-                      setSelectedAccount(account);
-                      setIsModalVisible(false);
-                    }}
-                  >
-                    <Text style={[styles.modalItemText, isSelected && styles.modalItemTextSelected]}>
-                      {account}
-                    </Text>
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={18} color="#4c669f" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+              {loadingAccounts ? (
+                <ActivityIndicator size="small" color="#4c669f" style={{ marginVertical: 20 }} />
+              ) : accountOptions.length === 0 ? (
+                <Text style={styles.modalItemText}>No accounts found.</Text>
+              ) : (
+                accountOptions.map((account) => {
+                  const isSelected = selectedAccount?.id === account.id;
+                  return (
+                    <TouchableOpacity
+                      key={account.id}
+                      style={styles.modalItem}
+                      onPress={() => {
+                        setSelectedAccount(account);
+                        setIsModalVisible(false);
+                      }}
+                    >
+                      <Text style={[styles.modalItemText, isSelected && styles.modalItemTextSelected]}>
+                        {account.cardNumber}
+                      </Text>
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={18} color="#4c669f" />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
 
             </View>
           </View>

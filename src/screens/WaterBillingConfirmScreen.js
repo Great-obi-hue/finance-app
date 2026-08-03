@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,37 +13,80 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
+import { db, auth } from '../config/firebase';
+import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const TAX_RATE = 0.1; // 10%
 
-// TODO (Firebase/Backend): replace this hardcoded list with the user's saved cards
-// fetched from Firestore/backend — each doc: { id, last4, label }
-const CARDS = [
-  { id: '1', label: '4411 0000 1234' },
-  { id: '2', label: '5241 8800 5678' },
-  { id: '3', label: '6011 4321 9087' },
-];
-
-function WaterBillingConfirmScreen({ route, navigation }) {
+export default function WaterBillingConfirmScreen({ route, navigation }) {
   const { theme } = useTheme();
-  const { waterBoard, billNumber, amount } = route.params;
+  const { waterBoard, billNumber, amount } = route.params || {};
 
-  const [selectedCard, setSelectedCard] = useState(CARDS[0]);
+  const [cards, setCards] = useState([]);
+  const [selectedCard, setSelectedCard] = useState(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const tax = amount * TAX_RATE;
-  const total = amount + tax;
+  const numericAmount = Number(amount) || 0;
+  const tax = numericAmount * TAX_RATE;
+  const total = numericAmount + tax;
   const paymentDate = dayjs().format('DD/MM/YYYY');
 
-  const handlePay = () => {
-    // TODO (Firebase/Backend): process payment using selectedCard here
-    navigation.navigate('WaterBillingSuccessful', {
-      waterBoard,
-      billNumber,
-      amount,
-      tax,
-      total,
-    });
+  useEffect(() => {
+    const fetchCards = async () => {
+      const currentUser = auth.currentUser;
+      if (!currentUser) return;
+
+      try {
+        const querySnapshot = await getDocs(collection(db, 'users', currentUser.uid, 'cards'));
+        const fetchedCards = [];
+        querySnapshot.forEach((doc) => {
+          fetchedCards.push({ id: doc.id, ...doc.data() });
+        });
+
+        if (fetchedCards.length > 0) {
+          setCards(fetchedCards);
+          setSelectedCard(fetchedCards[0]);
+        }
+      } catch (error) {
+        console.error('Error fetching saved cards:', error);
+      }
+    };
+
+    fetchCards();
+  }, []);
+
+  const handlePay = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+
+    setLoading(true);
+    try {
+      await addDoc(collection(db, 'transactions'), {
+        userId: currentUser.uid,
+        waterBoard: waterBoard || '',
+        billNumber: billNumber || '',
+        amount: numericAmount,
+        tax: tax,
+        total: total,
+        accountUsed: selectedCard ? selectedCard.label || selectedCard.last4 : 'Default Card',
+        type: 'water',
+        status: 'successful',
+        createdAt: serverTimestamp(),
+      });
+
+      navigation.navigate('WaterBillingSuccessful', {
+        waterBoard,
+        billNumber,
+        amount: numericAmount,
+        tax,
+        total,
+      });
+    } catch (error) {
+      console.error('Error saving water billing transaction:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -60,8 +103,7 @@ function WaterBillingConfirmScreen({ route, navigation }) {
         {/* Card */}
         <View style={styles.card}>
           <View style={styles.cardHeadingRow}>
-            <Feather name="droplet" size={16} color="#2563EB" style={{ marginRight: 6 }} />
-            <Text style={styles.cardHeading}>All the Bills</Text>
+            <Text style={styles.cardHeading}>All the Bill</Text>
           </View>
 
           <View style={styles.row}>
@@ -76,7 +118,7 @@ function WaterBillingConfirmScreen({ route, navigation }) {
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Amount</Text>
-            <Text style={styles.rowValueBlue}>₦{amount.toLocaleString()}</Text>
+            <Text style={styles.rowValueBlue}>₦{numericAmount.toLocaleString()}</Text>
           </View>
 
           <View style={styles.row}>
@@ -98,27 +140,32 @@ function WaterBillingConfirmScreen({ route, navigation }) {
         </View>
 
         {/* Card number dropdown */}
-        {/* TODO (Firebase/Backend): CARDS above is placeholder data —
-            replace with the user's real saved payment methods once the
-            backend/payment integration is ready */}
         <TouchableOpacity
           style={styles.dropdown}
           activeOpacity={0.7}
           onPress={() => setDropdownOpen(true)}
         >
-          <Text style={styles.dropdownText}>{selectedCard.label}</Text>
+          <Text style={styles.dropdownText}>
+            {selectedCard ? selectedCard.label || selectedCard.last4 : 'Select payment card'}
+          </Text>
           <Feather name="chevron-down" size={20} color="#9A9AA5" />
         </TouchableOpacity>
 
         {/* Pay the bill button */}
-        <TouchableOpacity activeOpacity={0.85} onPress={handlePay}>
+        <TouchableOpacity 
+          activeOpacity={0.85} 
+          onPress={handlePay}
+          disabled={loading}
+        >
           <LinearGradient
             colors={theme.gradientColors}
             start={{ x: 0, y: 1 }}
             end={{ x: 1, y: 0 }}
             style={styles.payButton}
           >
-            <Text style={styles.payButtonText}>Pay the bill</Text>
+            <Text style={styles.payButtonText}>
+              {loading ? 'Processing...' : 'Pay the bill'}
+            </Text>
           </LinearGradient>
         </TouchableOpacity>
       </ScrollView>
@@ -137,7 +184,7 @@ function WaterBillingConfirmScreen({ route, navigation }) {
         >
           <View style={styles.modalContent}>
             <FlatList
-              data={CARDS}
+              data={cards}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <TouchableOpacity
@@ -147,7 +194,7 @@ function WaterBillingConfirmScreen({ route, navigation }) {
                     setDropdownOpen(false);
                   }}
                 >
-                  <Text style={styles.modalItemText}>{item.label}</Text>
+                  <Text style={styles.modalItemText}>{item.label || item.last4}</Text>
                 </TouchableOpacity>
               )}
               ItemSeparatorComponent={() => <View style={styles.modalSeparator} />}
@@ -299,4 +346,3 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
   },
 });
-export default WaterBillingConfirmScreen;
