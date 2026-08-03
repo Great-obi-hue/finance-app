@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { fetchTransferContacts } from '../services/financeService';
+import { searchTransferUsers } from '../services/financeService';
 import { useNavigation } from "@react-navigation/native";
 
 
@@ -22,28 +22,49 @@ export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipie
     const navigation = useNavigation();
 
 
-    useEffect(() => {
-        async function loadContacts() {
-            setLoading(true);
-            const data = await fetchTransferContacts();
-            setContacts(data || []);
-            setLoading(false);
-        }
-        loadContacts();
-    }, []);
+    // useEffect(() => {
+    //     async function loadContacts() {
+    //         setLoading(true);
+    //         const data = await fetchTransferContacts();
+    //         setContacts(data || []);
+    //         setLoading(false);
+    //     }
+    //     loadContacts();
+    // }, []);
 
-    const filteredContacts = contacts.filter((c) =>
-        c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.phone?.includes(searchQuery) ||
-        c.cardNumber?.includes(searchQuery)
-    );
+
+    const handleSearch = async (text) => {
+        setSearchQuery(text);
+
+        if (text.length < 3) {
+            setContacts([]);
+            return;
+        }
+
+        setLoading(true);
+
+        const results = await searchTransferUsers(text);
+
+        setContacts(results);
+
+        setLoading(false);
+    };
+
+    // const filteredContacts = contacts.filter((c) =>
+    //     c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    //     c.phone?.includes(searchQuery) ||
+    //     c.cardNumber?.includes(searchQuery)
+    // );
 
     const renderContactItem = ({ item }) => (
         <TouchableOpacity
             style={styles.contactCard}
             activeOpacity={0.6}
-            onPress={() => onSelectRecipient && onSelectRecipient(item)}
-        >
+            onPress={() =>
+                navigation.navigate("TransferDetails", {
+                    recipient: item,
+                })
+            }>
             <View style={styles.leftRow}>
                 {item.avatar ? (
                     <Image source={{ uri: item.avatar }} style={styles.avatar} />
@@ -86,7 +107,7 @@ export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipie
                     placeholder="Write name, phone or card number"
                     placeholderTextColor="#94A3B8"
                     value={searchQuery}
-                    onChangeText={setSearchQuery}
+                    onChangeText={handleSearch}
                 />
             </View>
 
@@ -96,10 +117,12 @@ export default function TransferScreen({ onBack, onNavigateHome, onSelectRecipie
                     <View style={styles.emptyContainer}>
                         <Text style={styles.emptyText}>No contacts</Text>
                     </View>
-                ) : filteredContacts.length > 0 ? (
+                ) : contacts.length > 0 ? (
                     <FlatList
-                        data={filteredContacts}
-                        keyExtractor={(item, index) => item.id?.toString() || index.toString()}
+                        data={contacts}
+                        keyExtractor={(item, index) =>
+                            item.id?.toString() || index.toString()
+                        }
                         renderItem={renderContactItem}
                         showsVerticalScrollIndicator={false}
                         contentContainerStyle={styles.listContent}

@@ -12,13 +12,36 @@ import { Ionicons } from "@expo/vector-icons";
 import React from 'react'
 import VisaCard from "../../assets/images/visaCard.svg";
 import MasterCard from "../../assets/images/masterCard.svg";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useState, useEffect, useCallback } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "../config/firebase";
+import { fetchAccountData } from "../services/financeService";
+
 
 
 
 const CardsScreen = () => {
 
   const navigation = useNavigation();
+
+  const [account, setAccount] = useState({
+    visa: null,
+    master: null,
+  });
+
+  const loadData = async () => {
+    const data = await fetchAccountData();
+    setAccount(data);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
+
+
   return (
     <SafeAreaView style={styles.container}>
 
@@ -48,22 +71,25 @@ const CardsScreen = () => {
           height={320}
         />
 
-        <Text style={styles.cardHolder}>
-          James Emem
-        </Text>
-
         <Text style={styles.company}>
           OverBridge Expert
         </Text>
 
-        <Text style={styles.cardNumber}>
-          4532 1845 9912 4438
-        </Text>
+        {account?.visa && (
+          <>
+            <Text style={styles.cardHolder}>
+              {account.visa.fullName}
+            </Text>
 
-        <Text style={styles.balance}>
-          ₦250,000.00
-        </Text>
+            <Text style={styles.cardNumber}>
+              {account.visa.cardNumber}
+            </Text>
 
+            <Text style={styles.balance}>
+              ₦{Number(account.visa.balance).toLocaleString()}
+            </Text>
+          </>
+        )}
       </View>
 
       <View style={styles.MasterCardContainer}>
@@ -73,30 +99,33 @@ const CardsScreen = () => {
           height={320}
         />
 
-        <Text style={styles.cardHolder}>
-          James Emem
-        </Text>
-
         <Text style={styles.company}>
           Amazon Platinium
         </Text>
 
-        <Text style={styles.cardNumber}>
-          4532 1845 9912 4438
-        </Text>
+        {account?.master && (
+          <>
+            <Text style={styles.cardHolder}>
+              {account.master.fullName}
+            </Text>
 
-        <Text style={styles.balance}>
-          ₦250,000.00
-        </Text>
+            <Text style={styles.cardNumber}>
+              {account.master.cardNumber}
+            </Text>
 
+            <Text style={styles.balance}>
+              ₦{Number(account.master.balance).toLocaleString()}
+            </Text>
+          </>
+        )}
       </View>
 
-       <TouchableOpacity style = {styles.addcard} 
-       onPress = {() => navigation.navigate("CreateCard")}>
+      <TouchableOpacity style={styles.addcard}
+        onPress={() => navigation.navigate("CreateCard")}>
         <Text style={styles.CardText}>
           Add card
         </Text>
-       </TouchableOpacity>
+      </TouchableOpacity>
 
     </SafeAreaView>
   )
@@ -121,9 +150,9 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   cardType: {
-    backgroundColor: "#1D4ED8", 
-    alignSelf: 'flex-start',    
-    borderRadius: 15,           
+    backgroundColor: "#1D4ED8",
+    alignSelf: 'flex-start',
+    borderRadius: 15,
     paddingHorizontal: 50,
     paddingVertical: 6,
     marginLeft: 40,
@@ -141,7 +170,7 @@ const styles = StyleSheet.create({
     marginTop: -20,
   },
 
-  MasterCardContainer:{
+  MasterCardContainer: {
     width: '100%',
     height: 320,
     position: 'relative',
@@ -184,14 +213,14 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
-  addcard:{
+  addcard: {
     backgroundColor: "#1D4ED8",
     alignSelf: 'center',
     borderRadius: 15,
     paddingHorizontal: 140,
     paddingVertical: 6,
     marginTop: -5,
-    
+
   },
   CardText: {
     color: "#FFFFFF",
