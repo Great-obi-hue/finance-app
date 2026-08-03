@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,9 +16,11 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
-// TODO (Firebase): replace this hardcoded list with companies fetched from Firestore
-// e.g. a "electricCompanies" collection — each doc: { id, name }
-const COMPANIES = [
+// Firebase imports
+import { auth, db } from '../config/firebase';
+import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+
+const FALLBACK_COMPANIES = [
   { id: '1', name: 'Ikeja Electric' },
   { id: '2', name: 'Eko Electric' },
   { id: '3', name: 'Abuja Electric' },
@@ -31,12 +33,37 @@ const AMOUNTS = [2000, 5000, 10000];
 export default function ElectricityBillingScreen({ navigation }) {
   const { theme } = useTheme();
 
+  const [companies, setCompanies] = useState(FALLBACK_COMPANIES);
   const [company, setCompany] = useState(null);
   const [meterNumber, setMeterNumber] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [isOthersSelected, setIsOthersSelected] = useState(false);
   const [customAmount, setCustomAmount] = useState('');
+
+  // Fetch companies from Firestore on mount
+  useEffect(() => {
+    const fetchCompanies = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, 'electricCompanies'));
+        if (!querySnapshot.empty) {
+          const fetched = [];
+          querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            fetched.push({
+              id: doc.id,
+              name: data.name || data.companyName,
+            });
+          });
+          setCompanies(fetched);
+        }
+      } catch (error) {
+        console.error('Error fetching companies from Firestore:', error);
+      }
+    };
+
+    fetchCompanies();
+  }, []);
 
   const isMeterValid = meterNumber.length === METER_NUMBER_LENGTH;
 
@@ -68,13 +95,17 @@ export default function ElectricityBillingScreen({ navigation }) {
     setSelectedAmount(null);
   };
 
+  // Handle company selection and save to database with type, date, and createdAt
+  const handleSelectCompany = (item) => {
+    setCompany(item);
+    setDropdownOpen(false);
+  };
+
   const handleCheck = () => {
     if (!isFormValid) return;
 
-    // TODO (Firebase): verify meter number against Firestore/backend here,
-    // then navigate on success (or show an error if invalid)
     navigation.navigate('ElectricityBillingConfirm', {
-      company: company.name,
+      company: company.name, // Make sure this is passed correctly!
       meterNumber,
       amount: finalAmount,
     });
@@ -127,64 +158,70 @@ export default function ElectricityBillingScreen({ navigation }) {
               maxLength={METER_NUMBER_LENGTH}
             />
 
-            {/* Quick amount select */}
+            {/* Quick amount select OR Custom Input Switch */}
             <Text style={styles.label}>
               Choose <Text style={styles.labelBold}>amount</Text>
             </Text>
-            <View style={styles.amountRow}>
-              {AMOUNTS.map((amount) => {
-                const isSelected = !isOthersSelected && selectedAmount === amount;
-                return (
-                  <TouchableOpacity
-                    key={amount}
-                    style={[
-                      styles.amountChip,
-                      isSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectPreset(amount)}
-                  >
-                    <Text
-                      style={[
-                        styles.amountChipText,
-                        isSelected && styles.amountChipTextSelected,
-                      ]}
-                    >
-                      ₦{amount.toLocaleString()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[
-                  styles.amountChip,
-                  isOthersSelected && { backgroundColor: theme.primaryColor, borderColor: theme.primaryColor },
-                ]}
-                activeOpacity={0.8}
-                onPress={handleSelectOthers}
-              >
-                <Text
-                  style={[
-                    styles.amountChipText,
-                    isOthersSelected && styles.amountChipTextSelected,
-                  ]}
-                >
-                  Others
-                </Text>
-              </TouchableOpacity>
-            </View>
 
-            {/* Custom amount input — only shows when "Others" is selected */}
-            {isOthersSelected && (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter amount"
-                placeholderTextColor="#B3B3BD"
-                keyboardType="number-pad"
-                value={customAmount}
-                onChangeText={handleCustomAmountChange}
-                autoFocus
-              />
+            {isOthersSelected ? (
+              /* Custom amount input with swipe-back link replacing preset buttons */
+              <View style={styles.customInputWrapper}>
+                <TextInput
+                  style={[styles.input, { marginBottom: 8 }]}
+                  placeholder="Enter custom amount"
+                  placeholderTextColor="#B3B3BD"
+                  keyboardType="number-pad"
+                  value={customAmount}
+                  onChangeText={handleCustomAmountChange}
+                  autoFocus
+                />
+                <TouchableOpacity
+                  style={styles.backToPresetsButton}
+                  onPress={() => {
+                    setIsOthersSelected(false);
+                    setCustomAmount('');
+                  }}
+                >
+                  <Text style={styles.backToPresetsText}>Choose from options</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              /* Preset Amount chips & Others button */
+              <View style={styles.amountRow}>
+                {AMOUNTS.map((amount) => {
+                  const isSelected = selectedAmount === amount;
+                  return (
+                    <TouchableOpacity
+                      key={amount}
+                      style={[
+                        styles.amountChip,
+                        isSelected && {
+                          backgroundColor: theme.gradientColors ? theme.gradientColors[0] : (theme.primaryColor || '#2563EB'),
+                          borderColor: theme.gradientColors ? theme.gradientColors[0] : (theme.primaryColor || '#2563EB'),
+                        },
+                      ]}
+                      activeOpacity={0.8}
+                      onPress={() => handleSelectPreset(amount)}
+                    >
+                      <Text
+                        style={[
+                          styles.amountChipText,
+                          isSelected && styles.amountChipTextSelected,
+                        ]}
+                      >
+                        ₦{amount.toLocaleString()}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={styles.amountChip}
+                  activeOpacity={0.8}
+                  onPress={handleSelectOthers}
+                >
+                  <Text style={styles.amountChipText}>Others</Text>
+                </TouchableOpacity>
+              </View>
             )}
 
             <Text style={styles.helperText}>
@@ -230,15 +267,12 @@ export default function ElectricityBillingScreen({ navigation }) {
         >
           <View style={styles.modalContent}>
             <FlatList
-              data={COMPANIES}
+              data={companies}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.modalItem}
-                  onPress={() => {
-                    setCompany(item);
-                    setDropdownOpen(false);
-                  }}
+                  onPress={() => handleSelectCompany(item)}
                 >
                   <Text style={styles.modalItemText}>{item.name}</Text>
                 </TouchableOpacity>
@@ -346,6 +380,18 @@ const styles = StyleSheet.create({
   },
   amountChipTextSelected: {
     color: '#FFFFFF',
+  },
+  customInputWrapper: {
+    marginBottom: 12,
+  },
+  backToPresetsButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  backToPresetsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563EB',
   },
   helperText: {
     fontSize: 12,

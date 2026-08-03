@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import {TermsAndConditionsScreen} from './TermsAndConditionsScreen';
+
+// Firebase imports for Email/Password Auth
+import { auth, db } from '../config/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 // Import SVGs using your transformer setup
 import SignUpIllustrationSvg from '../../assets/images/signUpIllustration.svg';
@@ -16,13 +22,34 @@ const SignupScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isChecked, setIsChecked] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  // Validation logic: Button only active when all text inputs are filled and terms checkbox is checked
+  // Validation logic: Button active when inputs are filled and terms are checked
   const isFormValid = name.trim().length > 0 && email.trim().length > 0 && password.trim().length > 0 && isChecked;
 
-  const handleSignUp = () => {
-    if (isFormValid) {
-      navigation.navigate('Home');
+  // Handle Account Creation with Email & Password
+  const handleSignUp = async () => {
+    if (!isFormValid) return;
+
+    setLoading(true);
+    try {
+      // 1. Create user in Firebase Authentication
+      const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const user = userCredential.user;
+
+      // 2. Save user profile data into the 'users' collection using their uid as document ID
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        userName: name.trim(),
+        email: email.trim(),
+        createdAt: serverTimestamp(),
+      }, { merge: true });
+
+      setLoading(false);
+      navigation.replace('Tabs');
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Sign Up Failed', error.message);
     }
   };
 
@@ -62,7 +89,7 @@ const SignupScreen = ({ navigation }) => {
             <View style={styles.formContainer}>
               <TextInput
                 style={styles.input}
-                placeholder="Name"
+                placeholder="UserName"
                 placeholderTextColor="#9CA3AF"
                 value={name}
                 onChangeText={setName}
@@ -70,11 +97,12 @@ const SignupScreen = ({ navigation }) => {
 
               <TextInput
                 style={styles.input}
-                placeholder="Text input"
+                placeholder="Email Address"
                 placeholderTextColor="#9CA3AF"
+                keyboardType="email-address"
+                autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
-                autoCapitalize="none"
               />
 
               <View style={styles.passwordContainer}>
@@ -104,15 +132,20 @@ const SignupScreen = ({ navigation }) => {
                   {isChecked && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                 </TouchableOpacity>
                 <Text style={styles.termsText}>
-                  By creating an account your agree to our{' '}
-                  <Text style={styles.termsLink}>Term and Condtions</Text>
+                  By creating an account you agree to our{' '}
+                  <Text 
+                    style={styles.termsLink}
+                    onPress={() => navigation.navigate('TermsAndConditions')}
+                  >
+                    Term and Conditions
+                  </Text>
                 </Text>
               </View>
             </View>
 
-            {/* Sign Up Button with Dynamic Gradient & Activation Logic */}
+            {/* Action Button */}
             <TouchableOpacity
-              disabled={!isFormValid}
+              disabled={!isFormValid || loading}
               onPress={handleSignUp}
               style={styles.buttonWrapper}
             >
@@ -123,7 +156,11 @@ const SignupScreen = ({ navigation }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.signInButton}
                 >
-                  <Text style={styles.signInTextActive}>Sign up</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.signInTextActive}>Sign up</Text>
+                  )}
                 </LinearGradient>
               ) : (
                 <View style={[styles.signInButton, styles.signInButtonDisabled]}>
@@ -144,7 +181,7 @@ const SignupScreen = ({ navigation }) => {
         </View>
       </SafeAreaView>
 
-      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      {/* Bottom Wave SVG Layer */}
       <View style={styles.bottomWaveContainer} pointerEvents="none">
         <BottomWavesSvg 
           width={width} 

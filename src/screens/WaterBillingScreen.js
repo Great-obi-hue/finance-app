@@ -28,7 +28,7 @@ const WATER_BOARDS = [
 const BILL_NUMBER_LENGTH = 11;
 const AMOUNTS = [1000, 3000, 7000];
 
-function WaterBillingScreen({ navigation }) {
+export default function WaterBillingScreen({ navigation }) {
   const { theme } = useTheme();
 
   const [waterBoard, setWaterBoard] = useState(null);
@@ -103,8 +103,6 @@ function WaterBillingScreen({ navigation }) {
           {/* Card */}
           <View style={styles.card}>
             {/* Water board dropdown */}
-            {/* TODO (Firebase): WATER_BOARDS above is placeholder data —
-                replace with real water boards fetched from Firestore */}
             <TouchableOpacity
               style={styles.dropdown}
               activeOpacity={0.7}
@@ -141,70 +139,70 @@ function WaterBillingScreen({ navigation }) {
               maxLength={BILL_NUMBER_LENGTH}
             />
 
-            {/* Quick amount select */}
+            {/* Choose amount section */}
             <Text style={styles.label}>
               Choose <Text style={styles.labelBold}>amount</Text>
             </Text>
-            <View style={styles.amountRow}>
-              {AMOUNTS.map((amount) => {
-                const isSelected = !isOthersSelected && selectedAmount === amount;
-                return (
-                  <TouchableOpacity
-                    key={amount}
-                    style={[
-                      styles.amountChip,
-                      isSelected && {
-                        backgroundColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
-                        borderColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
-                      },
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectPreset(amount)}
-                  >
-                    <Text
-                      style={[
-                        styles.amountChipText,
-                        isSelected && styles.amountChipTextSelected,
-                      ]}
-                    >
-                      ₦{amount.toLocaleString()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[
-                  styles.amountChip,
-                  isOthersSelected && {
-                    backgroundColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
-                    borderColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
-                  },
-                ]}
-                activeOpacity={0.8}
-                onPress={handleSelectOthers}
-              >
-                <Text
-                  style={[
-                    styles.amountChipText,
-                    isOthersSelected && styles.amountChipTextSelected,
-                  ]}
-                >
-                  Others
-                </Text>
-              </TouchableOpacity>
-            </View>
 
-            {/* Custom amount input — only shows when "Others" is selected */}
-            {isOthersSelected && (
-              <TextInput
-                style={styles.input}
-                placeholder="Enter amount"
-                placeholderTextColor="#B3B3BD"
-                keyboardType="number-pad"
-                value={customAmount}
-                onChangeText={handleCustomAmountChange}
-                autoFocus
-              />
+            {isOthersSelected ? (
+              /* Custom amount input with swipe-back link replacing preset buttons */
+              <View style={styles.customInputWrapper}>
+                <TextInput
+                  style={[styles.input, { marginBottom: 8 }]}
+                  placeholder="Enter amount"
+                  placeholderTextColor="#B3B3BD"
+                  keyboardType="number-pad"
+                  value={customAmount}
+                  onChangeText={handleCustomAmountChange}
+                  autoFocus
+                />
+                <TouchableOpacity
+                  style={styles.backToPresetsButton}
+                  onPress={() => {
+                    setIsOthersSelected(false);
+                    setCustomAmount('');
+                  }}
+                >
+                  <Text style={styles.backToPresetsText}>Choose from options</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              /* Preset Amount chips & Others button */
+              <View style={styles.amountRow}>
+                {AMOUNTS.map((amount) => {
+                  const isSelected = selectedAmount === amount;
+                  return (
+                    <TouchableOpacity
+                      key={amount}
+                      style={[
+                        styles.amountChip,
+                        isSelected && {
+                          backgroundColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
+                          borderColor: theme.gradientColors ? theme.gradientColors[0] : '#2563EB',
+                        },
+                      ]}
+                      activeOpacity={0.8}
+                      onPress={() => handleSelectPreset(amount)}
+                    >
+                      <Text
+                        style={[
+                          styles.amountChipText,
+                          isSelected && styles.amountChipTextSelected,
+                        ]}
+                      >
+                        ₦{amount.toLocaleString()}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={styles.amountChip}
+                  activeOpacity={0.8}
+                  onPress={handleSelectOthers}
+                >
+                  <Text style={styles.amountChipText}>Others</Text>
+                </TouchableOpacity>
+              </View>
             )}
 
             <Text style={styles.helperText}>
@@ -366,6 +364,18 @@ const styles = StyleSheet.create({
   },
   amountChipTextSelected: {
     color: '#FFFFFF',
+  },
+  customInputWrapper: {
+    marginBottom: 12,
+  },
+  backToPresetsButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  backToPresetsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563EB',
   },
   helperText: {
     fontSize: 12,

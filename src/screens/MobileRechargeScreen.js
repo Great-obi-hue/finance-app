@@ -1,25 +1,22 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Modal, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
-const accountOptions = [
-  '1900 8988 5456',
-  '1900 8112 5222',
-  '4411 0000 1234',
-];
-
-const initialBeneficiaries = [
-  { id: '1', name: 'Emma', image: "https://picsum.photos/200" },
-  { id: '2', name: 'Justin', image: "https://picsum.photos/200" },
-  { id: '3', name: 'Sophia', image: "https://picsum.photos/200" },
-  { id: '4', name: 'Liam', image: "https://picsum.photos/200" },
-];
+// Firebase / Firestore imports
+import { db } from '../config/firebase';
+import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const MobileRechargeScreen = ({ navigation }) => {
   const { theme } = useTheme();
+
+  // Database Collection States (No mock data)
+  const [accountOptions, setAccountOptions] = useState([]);
+  const [beneficiaries, setBeneficiaries] = useState([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [loadingBeneficiaries, setLoadingBeneficiaries] = useState(true);
 
   const [selectedAccount, setSelectedAccount] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -29,23 +26,99 @@ const MobileRechargeScreen = ({ navigation }) => {
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [isFindModalVisible, setIsFindModalVisible] = useState(false);
 
-  const [beneficiaries, setBeneficiaries] = useState(initialBeneficiaries);
   const [selectedBeneficiary, setSelectedBeneficiary] = useState(null);
-
   const [newName, setNewName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Fetch real data from Firestore collections on mount
+  useEffect(() => {
+    const fetchDatabaseData = async () => {
+      try {
+        // Fetch accounts collection
+        const accountsSnapshot = await getDocs(collection(db, 'accounts'));
+        const accountsList = accountsSnapshot.docs.map(doc => doc.data().accountNumber || doc.data().number);
+        setAccountOptions(accountsList);
+      } catch (error) {
+        console.error("Error fetching accounts:", error);
+      } finally {
+        setLoadingAccounts(false);
+      }
+
+      try {
+        // Fetch beneficiaries collection
+        const beneficiariesSnapshot = await getDocs(collection(db, 'beneficiaries'));
+        const beneficiariesList = beneficiariesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setBeneficiaries(beneficiariesList);
+      } catch (error) {
+        console.error("Error fetching beneficiaries:", error);
+      } finally {
+        setLoadingBeneficiaries(false);
+      }
+    };
+
+    fetchDatabaseData();
+  }, []);
 
   const isFormValid = selectedAccount.trim().length > 0 && phoneNumber.trim().length > 0 && amount.trim().length > 0;
 
-  const handleAddBeneficiary = () => {
+  // Save new name to the beneficiaries collection and update local state
+  const handleAddBeneficiary = async () => {
     if (newName.trim()) {
-      const newEntry = {
-        id: Date.now().toString(),
-        name: newName.trim(),
-        image: "https://picsum.photos/200", // Fallback placeholder
-      };
-      setBeneficiaries([newEntry, ...beneficiaries]);
-      setNewName('');
-      setIsAddModalVisible(false);
+      try {
+        const beneficiaryDoc = {
+          name: newName.trim(),
+          phone: phoneNumber.trim(),
+          createdAt: serverTimestamp(),
+        };
+
+        const docRef = await addDoc(collection(db, 'beneficiaries'), beneficiaryDoc);
+        
+        const newEntry = {
+          id: docRef.id,
+          name: newName.trim(),
+          phone: phoneNumber.trim(),
+        };
+
+        setBeneficiaries([newEntry, ...beneficiaries]);
+        setSelectedBeneficiary(newEntry);
+        setNewName('');
+        setIsAddModalVisible(false);
+      } catch (error) {
+        Alert.alert("Error", "Could not save beneficiary to database.");
+      }
+    }
+  };
+
+  // Save full transaction details to the transactions collection and navigate to confirmation screen
+  const handleConfirmTransaction = async () => {
+    if (!isFormValid || isSubmitting) return;
+
+    setIsSubmitting(true);
+
+    const transactionData = {
+      accountNumber: selectedAccount,
+      phoneNumber: phoneNumber,
+      amount: amount,
+      type: 'mobileRecharge',
+      beneficiaryName: selectedBeneficiary ? selectedBeneficiary.name : 'Direct Entry',
+      createdAt: serverTimestamp(),
+    };
+
+    try {
+      // Save record to the 'transactions' collection
+      await addDoc(collection(db, 'transactions'), transactionData);
+
+      // Navigate to confirmation screen with complete details
+      navigation.navigate('MobileConfirm', { 
+        account: selectedAccount, 
+        recipient: phoneNumber, 
+        initialAmount: amount,
+        beneficiaryName: transactionData.beneficiaryName 
+      });
+    } catch (error) {
+      Alert.alert("Error", "Failed to save transaction record.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -95,38 +168,50 @@ const MobileRechargeScreen = ({ navigation }) => {
               </View>
             </TouchableOpacity>
 
-            {/* Render up to 2 Beneficiaries */}
-            {displayedBeneficiaries.map((item) => {
-              const isSelected = selectedBeneficiary?.id === item.id;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setSelectedBeneficiary(item);
-                    setPhoneNumber('1900-' + item.id + '000'); // Sample autofill behavior on selection
-                  }}
-                  style={[styles.directoryCardWrapper, { borderColor: theme.border }]}
-                >
-                  {isSelected ? (
-                    <LinearGradient
-                      colors={theme.gradientColors}
-                      start={{ x: 0, y: 1 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.directoryCardActive}
-                    >
-                      <Image source={{ uri: item.image }} style={styles.avatar} />
-                      <Text style={[styles.avatarName, styles.avatarNameActive]} numberOfLines={1}>{item.name}</Text>
-                    </LinearGradient>
-                  ) : (
-                    <View style={[styles.directoryCardInactive, { backgroundColor: theme.card }]}>
-                      <Image source={{ uri: item.image }} style={styles.avatar} />
-                      <Text style={[styles.avatarName, { color: theme.text }]} numberOfLines={1}>{item.name}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+            {/* Render up to 2 Beneficiaries from DB with Initials */}
+            {loadingBeneficiaries ? (
+              <View style={[styles.directoryCardWrapper, { borderColor: theme.border, justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="small" color="#4c669f" />
+              </View>
+            ) : (
+              displayedBeneficiaries.map((item) => {
+                const isSelected = selectedBeneficiary?.id === item.id;
+                const initial = item.name ? item.name.charAt(0).toUpperCase() : '?';
+
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setSelectedBeneficiary(item);
+                      if (item.phone) setPhoneNumber(item.phone);
+                    }}
+                    style={[styles.directoryCardWrapper, { borderColor: theme.border }]}
+                  >
+                    {isSelected ? (
+                      <LinearGradient
+                        colors={theme.gradientColors}
+                        start={{ x: 0, y: 1 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.directoryCardActive}
+                      >
+                        <View style={styles.initialsAvatar}>
+                          <Text style={styles.initialsTextActive}>{initial}</Text>
+                        </View>
+                        <Text style={[styles.avatarName, styles.avatarNameActive]} numberOfLines={1}>{item.name}</Text>
+                      </LinearGradient>
+                    ) : (
+                      <View style={[styles.directoryCardInactive, { backgroundColor: theme.card }]}>
+                        <View style={[styles.initialsAvatar, { backgroundColor: theme.border }]}>
+                          <Text style={[styles.initialsTextInactive, { color: theme.text }]}>{initial}</Text>
+                        </View>
+                        <Text style={[styles.avatarName, { color: theme.text }]} numberOfLines={1}>{item.name}</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
 
           {/* Phone Number Input */}
@@ -153,11 +238,11 @@ const MobileRechargeScreen = ({ navigation }) => {
 
           {/* Confirm Button */}
           <TouchableOpacity
-            disabled={!isFormValid}
-            onPress={() => navigation.navigate('MobileConfirm', { account: selectedAccount, recipient: phoneNumber, initialAmount: amount })}
+            disabled={!isFormValid || isSubmitting}
+            onPress={handleConfirmTransaction}
             style={styles.buttonWrapper}
           >
-            {isFormValid ? (
+            {isFormValid && !isSubmitting ? (
               <LinearGradient
                 colors={theme.gradientColors}
                 start={{ x: 0, y: 1 }}
@@ -168,7 +253,11 @@ const MobileRechargeScreen = ({ navigation }) => {
               </LinearGradient>
             ) : (
               <View style={[styles.confirmButton, styles.confirmButtonDisabled]}>
-                <Text style={styles.confirmTextDisabled}>Send</Text>
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#9CA3AF" />
+                ) : (
+                  <Text style={styles.confirmTextDisabled}>Send</Text>
+                )}
               </View>
             )}
           </TouchableOpacity>
@@ -191,24 +280,28 @@ const MobileRechargeScreen = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
 
-              {accountOptions.map((account, index) => {
-                const isSelected = selectedAccount === account;
-                return (
-                  <TouchableOpacity
-                    key={index}
-                    style={styles.modalItem}
-                    onPress={() => {
-                      setSelectedAccount(account);
-                      setIsAccountModalVisible(false);
-                    }}
-                  >
-                    <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
-                      {account}
-                    </Text>
-                    {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
-                  </TouchableOpacity>
-                );
-              })}
+              {loadingAccounts ? (
+                <ActivityIndicator size="small" color="#4c669f" style={{ marginVertical: 20 }} />
+              ) : (
+                accountOptions.map((account, index) => {
+                  const isSelected = selectedAccount === account;
+                  return (
+                    <TouchableOpacity
+                      key={index}
+                      style={styles.modalItem}
+                      onPress={() => {
+                        setSelectedAccount(account);
+                        setIsAccountModalVisible(false);
+                      }}
+                    >
+                      <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
+                        {account}
+                      </Text>
+                      {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
           </View>
         </Modal>
@@ -268,20 +361,25 @@ const MobileRechargeScreen = ({ navigation }) => {
               </View>
 
               <ScrollView style={styles.beneficiaryListScroll} showsVerticalScrollIndicator={false}>
-                {beneficiaries.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.findModalItem, { borderBottomColor: theme.border }]}
-                    onPress={() => {
-                      setSelectedBeneficiary(item);
-                      setPhoneNumber('1900-' + item.id + '000');
-                      setIsFindModalVisible(false);
-                    }}
-                  >
-                    <Image source={{ uri: item.image }} style={styles.findModalAvatar} />
-                    <Text style={[styles.findModalName, { color: theme.text }]}>{item.name}</Text>
-                  </TouchableOpacity>
-                ))}
+                {beneficiaries.map((item) => {
+                  const initial = item.name ? item.name.charAt(0).toUpperCase() : '?';
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[styles.findModalItem, { borderBottomColor: theme.border }]}
+                      onPress={() => {
+                        setSelectedBeneficiary(item);
+                        if (item.phone) setPhoneNumber(item.phone);
+                        setIsFindModalVisible(false);
+                      }}
+                    >
+                      <View style={[styles.findModalAvatar, { backgroundColor: theme.border }]}>
+                        <Text style={[styles.initialsTextInactive, { color: theme.text }]}>{initial}</Text>
+                      </View>
+                      <Text style={[styles.findModalName, { color: theme.text }]}>{item.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
             </View>
           </View>
@@ -391,11 +489,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 8,
   },
-  avatar: {
+  initialsAvatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
     marginBottom: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  initialsTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  initialsTextInactive: {
+    fontSize: 16,
+    fontWeight: '700',
   },
   avatarName: {
     fontSize: 12,
@@ -510,6 +620,8 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   findModalName: {
     fontSize: 15,

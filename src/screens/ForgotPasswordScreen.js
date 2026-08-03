@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import emailjs from '@emailjs/react-native'; // Or your respective email package
 
 // Import SVGs using your transformer setup
 import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
@@ -10,14 +11,53 @@ import BottomWavesSvg from '../../assets/images/bottomWaves.svg';
 const { width } = Dimensions.get('window');
 
 const ForgotPasswordScreen = ({ navigation }) => {
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  // Validation logic: Button only active when phone number field is filled
-  const isFormValid = phoneNumber.trim().length > 0;
+  // Validation logic: Button only active when email field is filled
+  const isFormValid = email.trim().length > 0;
 
-  const handleSend = () => {
-    if (isFormValid) {
-      navigation.navigate('ForgotPassword2');
+  const handleSend = async () => {
+    if (!isFormValid) return;
+
+    setLoading(true);
+    try {
+      // 1. Generate a secure 6-digit OTP code
+      const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+      // 2. Generate current real-time date/time string
+      const currentTime = new Date().toLocaleTimeString([], { 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      }); 
+      // Or if you want date + time: new Date().toLocaleString()
+
+      // 3. Configure parameters matching your EmailJS template variables
+      const serviceID = 'service_iee1rri';
+      const templateID = 'template_d8y81ow';
+      const publicKey = 'H_T8Ov8MJd8KNU1uK';
+
+      const templateParams = {
+        email: email.trim(),       
+        passcode: generatedOtp,   
+        time: currentTime,         
+      };
+
+      await emailjs.send(serviceID, templateID, templateParams, {
+        publicKey: publicKey,
+      });
+
+      setLoading(false);
+
+      // 4. Navigate forward
+      navigation.navigate('ForgotPassword2', { 
+        email: email.trim(), 
+        serverOtp: generatedOtp 
+      });
+
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Error', error.text || error.message || 'Failed to send verification code.');
     }
   };
 
@@ -45,26 +85,27 @@ const ForgotPasswordScreen = ({ navigation }) => {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             
             {/* Input Label */}
-            <Text style={styles.inputLabel}>Type your phone number</Text>
+            <Text style={styles.inputLabel}>Type your email address</Text>
 
-            {/* Phone Number Input */}
+            {/* Email Input */}
             <TextInput
               style={styles.input}
-              placeholder="(+84) 0398829xxx"
+              placeholder="name@example.com"
               placeholderTextColor="#9CA3AF"
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              keyboardType="phone-pad"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
 
             {/* Subtext description */}
             <Text style={styles.infoText}>
-              We texted you a code to verify your phone number
+              We will email you a 6-digit verification code to reset your password.
             </Text>
 
             {/* Send Button with Dynamic Gradient & Activation Logic */}
             <TouchableOpacity
-              disabled={!isFormValid}
+              disabled={!isFormValid || loading}
               onPress={handleSend}
               style={styles.buttonWrapper}
             >
@@ -75,11 +116,15 @@ const ForgotPasswordScreen = ({ navigation }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.sendButton}
                 >
-                  <Text style={styles.sendTextActive}>Send</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.sendTextActive}>Send Code</Text>
+                  )}
                 </LinearGradient>
               ) : (
                 <View style={[styles.sendButton, styles.sendButtonDisabled]}>
-                  <Text style={styles.sendTextDisabled}>Send</Text>
+                  <Text style={styles.sendTextDisabled}>Send Code</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -88,7 +133,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
         </View>
       </SafeAreaView>
 
-      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      {/* Bottom Wave SVG Layer pinned to the absolute bottom */}
       <View style={styles.bottomWaveContainer} pointerEvents="none">
         <BottomWavesSvg 
           width={width} 

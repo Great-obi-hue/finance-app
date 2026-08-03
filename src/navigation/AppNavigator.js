@@ -18,6 +18,7 @@ import ChangePassword from "../screens/ChangePassword";
 import ChangePasswordScreen from "../screens/ChangePasswordScreen";
 import ChangePasswordSuccessfulScreen from "../screens/ChangePasswordSuccessfulScreen";
 import AppInfoScreen from "../screens/AppInfoScreen";
+import TermsAndConditionsScreen from "../screens/TermsAndConditionsScreen";
 
 // Banking & Transactions
 import TransferScreen from "../screens/TransferScreen";
@@ -58,7 +59,7 @@ const AppNavigator = () => {
     return (
         <NavigationContainer>
             <Stack.Navigator
-                initialRouteName="Tabs"
+                initialRouteName="MobileSuccessful"
                 screenOptions={{ headerShown: false }}
             >
                 {/* --- Authentication --- */}
@@ -77,6 +78,7 @@ const AppNavigator = () => {
                 <Stack.Screen name="ChangePasswordScreen" component={ChangePasswordScreen} />
                 <Stack.Screen name="ChangePasswordSuccessful" component={ChangePasswordSuccessfulScreen} />
                 <Stack.Screen name="AppInfo" component={AppInfoScreen} />
+                <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
 
                 {/* --- Transfers & Transactions --- */}
                 <Stack.Screen name="Transfer" component={TransferScreen} />

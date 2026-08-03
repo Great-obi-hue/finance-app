@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Dimensions, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+
+// Firebase imports for Email/Password Sign-In
+import { auth } from '../config/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
 // Import SVGs using your transformer setup
 import LockIllustrationSvg from '../../assets/images/lockIllustration.svg';
@@ -14,13 +18,24 @@ const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  // Validation logic: Button only active when both fields have text
+  // Validation logic: Button active when fields have text
   const isFormValid = email.trim().length > 0 && password.trim().length > 0;
 
-  const handleSignIn = () => {
-    if (isFormValid) {
-      navigation.navigate('Home');
+  // Handle Login with Email & Password
+  const handleLogin = async () => {
+    if (!isFormValid) return;
+
+    setLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+
+      setLoading(false);
+      navigation.replace('Tabs'); 
+    } catch (error) {
+      setLoading(false);
+      Alert.alert('Sign In Failed', error.message);
     }
   };
 
@@ -43,7 +58,7 @@ const LoginScreen = ({ navigation }) => {
           <Text style={styles.headerTitle}>Sign In</Text>
         </View>
 
-        {/* White Card Container Layer stretching full height */}
+        {/* White Card Container Layer */}
         <View style={styles.cardContainer}>
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             
@@ -51,7 +66,7 @@ const LoginScreen = ({ navigation }) => {
             <Text style={styles.welcomeTitle}>Welcome Back</Text>
             <Text style={styles.welcomeSubtitle}>Hello there, sign in to continue</Text>
 
-            {/* Central Lock/Dots Illustration SVG */}
+            {/* Central Lock Illustration SVG */}
             <View style={styles.illustrationWrapper}>
               <LockIllustrationSvg width={140} height={120} />
             </View>
@@ -60,11 +75,12 @@ const LoginScreen = ({ navigation }) => {
             <View style={styles.formContainer}>
               <TextInput
                 style={styles.input}
-                placeholder="Text input"
+                placeholder="Email Address"
                 placeholderTextColor="#9CA3AF"
+                keyboardType="email-address"
+                autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
-                autoCapitalize="none"
               />
 
               <View style={styles.passwordContainer}>
@@ -86,14 +102,14 @@ const LoginScreen = ({ navigation }) => {
               </View>
 
               <TouchableOpacity style={styles.forgotContainer} onPress={() => navigation.navigate('ForgotPassword')}>
-                <Text style={styles.forgotText}>Forgot your password ?</Text>
+                <Text style={styles.forgotText}>Forgot your password?</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Sign In Button with Dynamic Gradient & Activation Logic */}
+            {/* Sign In Button */}
             <TouchableOpacity
-              disabled={!isFormValid}
-              onPress={handleSignIn}
+              disabled={!isFormValid || loading}
+              onPress={handleLogin}
               style={styles.buttonWrapper}
             >
               {isFormValid ? (
@@ -103,7 +119,11 @@ const LoginScreen = ({ navigation }) => {
                   end={{ x: 1, y: 0 }}
                   style={styles.signInButton}
                 >
-                  <Text style={styles.signInTextActive}>Sign In</Text>
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.signInTextActive}>Sign In</Text>
+                  )}
                 </LinearGradient>
               ) : (
                 <View style={[styles.signInButton, styles.signInButtonDisabled]}>
@@ -114,7 +134,7 @@ const LoginScreen = ({ navigation }) => {
 
             {/* Footer Navigation */}
             <View style={styles.footerContainer}>
-              <Text style={styles.footerText}>Don't have an account ? </Text>
+              <Text style={styles.footerText}>Don't have an account? </Text>
               <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
                 <Text style={styles.signUpText}>Sign Up</Text>
               </TouchableOpacity>
@@ -124,7 +144,7 @@ const LoginScreen = ({ navigation }) => {
         </View>
       </SafeAreaView>
 
-      {/* Bottom Wave SVG Layer pinned to the absolute bottom of the screen */}
+      {/* Bottom Wave SVG Layer */}
       <View style={styles.bottomWaveContainer} pointerEvents="none">
         <BottomWavesSvg 
           width={width} 
@@ -183,7 +203,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 24,
-    paddingBottom: 90, // Generous padding so the scroll content clears the absolute bottom wave
+    paddingBottom: 90,
   },
   welcomeTitle: {
     fontSize: 24,

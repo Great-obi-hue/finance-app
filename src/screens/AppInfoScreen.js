@@ -8,7 +8,7 @@ const AppInfoScreen = () => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.title}>About BigVa</Text>
+        <Text style={styles.title}>About FynZo</Text>
         <Text style={styles.sectionTitle}>Company Info</Text>
         <Text style={styles.body}>{appAbout}</Text>
         
