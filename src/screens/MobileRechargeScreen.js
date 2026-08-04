@@ -36,7 +36,7 @@ const MobileRechargeScreen = ({ navigation }) => {
       try {
         // Fetch accounts collection
         const accountsSnapshot = await getDocs(collection(db, 'accounts'));
-        const accountsList = accountsSnapshot.docs.map(doc => doc.data().accountNumber || doc.data().number);
+        const accountsList = accountsSnapshot.docs.map(doc => doc.data().cardNumber || doc.data().number);
         setAccountOptions(accountsList);
       } catch (error) {
         console.error("Error fetching accounts:", error);

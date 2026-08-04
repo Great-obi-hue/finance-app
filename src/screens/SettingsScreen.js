@@ -55,7 +55,7 @@ const SettingsScreen = ({ navigation }) => {
   
   // Pulling name and photo from Firebase Auth user profile (or fallback defaults)
   const currentUser = auth.currentUser;
-  const userName = currentUser?.displayName || "Push Puttichai";
+  const userName = currentUser?.displayName;
   const [profileImage, setProfileImage] = useState(currentUser?.photoURL || null);
 
   // Function to extract initials for new accounts (e.g., "Push Puttichai" -> "PP")
