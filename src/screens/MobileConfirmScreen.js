@@ -6,8 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
 // Firebase / Firestore imports
-import { db } from '../config/firebase';
-import { collection, getDocs, query, orderBy, limit, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../config/firebase';
+import { collection, getDocs, query, where, orderBy, limit, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 
 const MobileConfirmScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
@@ -20,42 +20,52 @@ const MobileConfirmScreen = ({ route, navigation }) => {
   const [amountValue, setAmountValue] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // Fetch the latest transaction written by the previous screen from the 'transactions' collection
+  // Fetch the latest transaction for the current user from the 'transactions' collection
   useEffect(() => {
     const fetchLatestTransaction = async () => {
+      const currentUser = auth.currentUser;
+      
       try {
-        const q = query(collection(db, 'transactions'), orderBy('createdAt', 'desc'), limit(1));
-        const querySnapshot = await getDocs(q);
+        if (currentUser) {
+          const q = query(
+            collection(db, 'transactions'),
+            where('userId', '==', currentUser.uid),
+            orderBy('createdAt', 'desc'),
+            limit(1)
+          );
+          const querySnapshot = await getDocs(q);
 
-        if (!querySnapshot.empty) {
-          const docSnap = querySnapshot.docs[0];
-          const data = docSnap.data();
+          if (!querySnapshot.empty) {
+            const docSnap = querySnapshot.docs[0];
+            const data = docSnap.data();
 
-          setTransactionId(docSnap.id);
-          setAccountValue(data.accountNumber || '');
-          setToValue(data.phoneNumber || '');
-          setAmountValue(data.amount ? String(data.amount) : '');
+            setTransactionId(docSnap.id);
+            setAccountValue(data.accountNumber || data.accountUsed || '');
+            setToValue(data.phoneNumber || '');
+            setAmountValue(data.amount ? String(data.amount) : '');
+          } else {
+            fallbackToParams();
+          }
         } else {
-          // Fallback to route params if no document found in collection
-          const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
-          setAccountValue(account);
-          setToValue(recipient);
-          setAmountValue(initialAmount);
+          fallbackToParams();
         }
       } catch (error) {
         console.error("Error reading from transactions collection:", error);
-        // Fallback to route params on error
-        const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
-        setAccountValue(account);
-        setToValue(recipient);
-        setAmountValue(initialAmount);
+        fallbackToParams();
       } finally {
         setLoading(false);
       }
     };
 
+    const fallbackToParams = () => {
+      const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
+      setAccountValue(account);
+      setToValue(recipient);
+      setAmountValue(initialAmount);
+    };
+
     fetchLatestTransaction();
-  }, []);
+  }, [route?.params]);
 
   // Update the latest transaction record in the collection with any edited inputs before confirming
   const handleConfirm = async () => {
@@ -68,7 +78,7 @@ const MobileConfirmScreen = ({ route, navigation }) => {
         await updateDoc(transactionRef, {
           accountNumber: accountValue,
           phoneNumber: toValue,
-          amount: amountValue,
+          amount: Number(amountValue) || amountValue,
           updatedAt: serverTimestamp(),
         });
       }

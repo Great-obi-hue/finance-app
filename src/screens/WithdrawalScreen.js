@@ -25,7 +25,6 @@ const WithdrawalScreen = ({ navigation }) => {
 
   const isOtherSelected = selectedAmount === 'Other';
 
-  // Fetch account options from Firestore on mount
   useEffect(() => {
     const fetchAccounts = async () => {
       const currentUser = auth.currentUser;
@@ -33,24 +32,31 @@ const WithdrawalScreen = ({ navigation }) => {
 
       try {
         setLoadingAccounts(true);
-        // ==========================================
-        // REPLACE COLLECTION & FIELD:
-        // Update collection path and field name below if your accounts/cards are stored elsewhere.
-        // Currently fetches from: users/{userId}/cards
-        // Field extracted: cardNumber (or falls back to account/number/etc.)
-        // ==========================================
-        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cardNumber'));
-        const accounts = querySnapshot.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            cardNumber: data.cardNumber || data.accountNumber || data.number || 'Account',
-            balance: data.balance || '10,000'
-          };
-        });
-        setAccountOptions(accounts);
+        const cardTypes = ['visa', 'master'];
+        const fetchedAccounts = [];
+
+        for (const type of cardTypes) {
+          const cardColRef = collection(db, 'accounts', currentUser.uid, type);
+          const querySnapshot = await getDocs(cardColRef);
+          
+          querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.cardNumber) {
+              fetchedAccounts.push({
+                id: `${type}-${docSnap.id}`,
+                cardType: type,
+                cardNumber: data.cardNumber,
+                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
+                fullName: data.fullName || '',
+                balance: data.balance || '10,000'
+              });
+            }
+          });
+        }
+
+        setAccountOptions(fetchedAccounts);
       } catch (error) {
-        console.error('Error fetching accounts:', error);
+        console.error('Error fetching nested accounts:', error);
       } finally {
         setLoadingAccounts(false);
       }
@@ -59,7 +65,6 @@ const WithdrawalScreen = ({ navigation }) => {
     fetchAccounts();
   }, []);
 
-  // Validation logic: Verify button active when account, phone, and an amount are filled
   const isFormValid = 
     selectedAccount && 
     phoneNumber.trim().length > 0 && 
@@ -78,7 +83,6 @@ const WithdrawalScreen = ({ navigation }) => {
       setIsSubmitting(true);
       const finalAmountValue = isOtherSelected ? customAmount : selectedAmount.replace('₦', '');
 
-      // Save directly to the transactions collection since there is no confirm screen
       await addDoc(collection(db, 'transactions'), {
         userId: currentUser.uid,
         type: 'Withdrawal',
@@ -89,6 +93,9 @@ const WithdrawalScreen = ({ navigation }) => {
         status: 'successful',
         createdAt: serverTimestamp(),
       });
+
+      Alert.alert('Success', 'Withdrawal completed successfully!');
+      navigation.goBack();
       
     } catch (error) {
       console.error('Error saving transaction:', error);
@@ -101,7 +108,6 @@ const WithdrawalScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.container}>
-        {/* Top Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
             <Ionicons name="chevron-back" size={24} color="#1F2937" />
@@ -109,31 +115,26 @@ const WithdrawalScreen = ({ navigation }) => {
           <Text style={styles.headerTitle}>Withdraw</Text>
         </View>
 
-        {/* Main Content ScrollView */}
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
-          {/* Illustration SVG */}
           <View style={styles.illustrationWrapper}>
             <WithdrawIllustrationSvg width={200} height={140} />
           </View>
 
-          {/* Choose Account / Card Dropdown Trigger */}
           <TouchableOpacity 
             style={styles.dropdownSelector} 
             onPress={() => setIsModalVisible(true)}
           >
             <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText]}>
-              {selectedAccount ? selectedAccount.cardNumber : 'Choose account/ card'}
+              {selectedAccount ? selectedAccount.label : 'Choose account/ card'}
             </Text>
             <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
 
-          {/* Available Balance indicator if account is selected */}
           {selectedAccount ? (
             <Text style={styles.balanceText}>Available balance : ₦{selectedAccount.balance}</Text>
           ) : null}
 
-          {/* Phone Number Input */}
           <TextInput
             style={styles.input}
             placeholder="Phone number"
@@ -143,11 +144,9 @@ const WithdrawalScreen = ({ navigation }) => {
             keyboardType="phone-pad"
           />
 
-          {/* Choose Amount Section */}
           <Text style={styles.sectionLabel}>Choose amount</Text>
           
           {isOtherSelected ? (
-            /* Custom Amount Input Field when 'Other' is clicked */
             <View style={styles.customInputContainer}>
               <TextInput
                 style={styles.input}
@@ -168,7 +167,6 @@ const WithdrawalScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
           ) : (
-            /* Amounts Grid */
             <View style={styles.amountsGrid}>
               {amounts.map((item) => {
                 const isSelected = selectedAmount === item;
@@ -198,7 +196,6 @@ const WithdrawalScreen = ({ navigation }) => {
             </View>
           )}
 
-          {/* Verify Button with Dynamic Gradient & Activation Logic */}
           <TouchableOpacity
             disabled={!isFormValid || isSubmitting}
             onPress={handleVerify}
@@ -226,7 +223,6 @@ const WithdrawalScreen = ({ navigation }) => {
 
         </ScrollView>
 
-        {/* Account Selection Modal */}
         <Modal
           visible={isModalVisible}
           transparent={true}
@@ -236,7 +232,6 @@ const WithdrawalScreen = ({ navigation }) => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               
-              {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Choose account:</Text>
                 <TouchableOpacity onPress={() => setIsModalVisible(false)}>
@@ -244,7 +239,6 @@ const WithdrawalScreen = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
 
-              {/* Account Options List */}
               {loadingAccounts ? (
                 <ActivityIndicator size="small" color="#4c669f" style={{ marginVertical: 20 }} />
               ) : accountOptions.length === 0 ? (
@@ -262,7 +256,7 @@ const WithdrawalScreen = ({ navigation }) => {
                       }}
                     >
                       <Text style={[styles.modalItemText, isSelected && styles.modalItemTextSelected]}>
-                        {account.cardNumber}
+                        {account.label}
                       </Text>
                       {isSelected && (
                         <Ionicons name="checkmark" size={18} color="#4c669f" />
