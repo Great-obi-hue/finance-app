@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { db, auth } from '../config/firebase';
-import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
 
 // Import SVG using your transformer setup
 import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.svg';
@@ -25,7 +25,7 @@ const WithdrawalScreen = ({ navigation }) => {
 
   const isOtherSelected = selectedAmount === 'Other';
 
-  // Fetch account options from Firestore on mount
+  // Fetch account options from the top-level 'accounts' collection where userId matches
   useEffect(() => {
     const fetchAccounts = async () => {
       const currentUser = auth.currentUser;
@@ -33,13 +33,13 @@ const WithdrawalScreen = ({ navigation }) => {
 
       try {
         setLoadingAccounts(true);
-        // ==========================================
-        // REPLACE COLLECTION & FIELD:
-        // Update collection path and field name below if your accounts/cards are stored elsewhere.
-        // Currently fetches from: users/{userId}/cards
-        // Field extracted: cardNumber (or falls back to account/number/etc.)
-        // ==========================================
-        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cardNumber'));
+        // Query top-level 'accounts' collection filtering by userId and fetching cardNumber fields
+        const q = query(
+          collection(db, 'accounts'),
+          where('userId', '==', currentUser.uid)
+        );
+        
+        const querySnapshot = await getDocs(q);
         const accounts = querySnapshot.docs.map(doc => {
           const data = doc.data();
           return {
