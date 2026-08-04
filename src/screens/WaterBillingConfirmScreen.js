@@ -26,6 +26,8 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fetchingCards, setFetchingCards] = useState(true);
+
 
   const numericAmount = Number(amount) || 0;
   const tax = numericAmount * TAX_RATE;
