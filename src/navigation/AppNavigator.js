@@ -59,7 +59,7 @@ const AppNavigator = () => {
     return (
         <NavigationContainer>
             <Stack.Navigator
-                initialRouteName="MobileSuccessful"
+                initialRouteName="Landing"
                 screenOptions={{ headerShown: false }}
             >
                 {/* --- Authentication --- */}

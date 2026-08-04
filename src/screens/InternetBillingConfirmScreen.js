@@ -18,7 +18,7 @@ import { useTheme } from '../components/ThemeContext';
 
 // Firebase imports
 import { auth, db } from '../config/firebase';
-import { collection, addDoc, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore';
 
 const TAX_RATE = 0.1; // 10%
 
@@ -38,7 +38,7 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
   const total = Number(amount) + tax;
   const paymentDate = dayjs().format('DD/MM/YYYY');
 
-  // Fetch cards/accounts from Firestore for the current user
+  // Fetch cards/accounts from subcollections ('visa', 'master') under accounts -> {userId}
   useEffect(() => {
     const fetchUserCards = async () => {
       const currentUser = auth.currentUser;
@@ -48,28 +48,27 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
       }
 
       try {
-        /*
-          ==========================================================================
-          CHANGELOG COMMENT:
-          Change 'user_cards' to your actual Firestore collection name.
-          Change 'userId' and 'label' fields to match your database field schema.
-          ==========================================================================
-        */
-        const cardsQuery = query(
-          collection(db, 'accounts'),
-          where('cardNumber', '==', currentUser.uid)
-        );
-
-        const querySnapshot = await getDocs(cardsQuery);
+        const cardTypes = ['visa', 'master'];
         const fetchedCards = [];
 
-        querySnapshot.forEach((doc) => {
-          const data = doc.data();
-          fetchedCards.push({
-            id: doc.id,
-            cardNumber: data.cardNumber, // Change 'label' to your database field containing the account/card number
+        for (const type of cardTypes) {
+          const cardColRef = collection(db, 'accounts', currentUser.uid, type);
+          const querySnapshot = await getDocs(cardColRef);
+          
+          querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.cardNumber) {
+              fetchedCards.push({
+                id: `${type}-${docSnap.id}`,
+                cardType: type,
+                cardNumber: data.cardNumber,
+                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
+                fullName: data.fullName || '',
+                balance: data.balance || 0,
+              });
+            }
           });
-        });
+        }
 
         setCards(fetchedCards);
         if (fetchedCards.length > 0) {
@@ -101,7 +100,6 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
     setLoading(true);
 
     try {
-      // Save transaction data with status set to 'successful', tax, and total
       const transactionData = {
         userId: currentUser.uid,
         network,
@@ -128,7 +126,6 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
     } catch (error) {
       setLoading(false);
 
-      // Record failed transaction status on error
       try {
         await addDoc(collection(db, 'transactions'), {
           userId: currentUser.uid,
@@ -149,7 +146,6 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
     }
   };
 
-  // Condition to check if dropdown/modal should be interactive (more than 1 account)
   const canSelectCard = cards.length > 1;
 
   return (
@@ -200,7 +196,7 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* Account / Card dropdown (only opens modal if cards.length > 1) */}
+        {/* Account / Card dropdown */}
         <TouchableOpacity
           style={styles.dropdown}
           activeOpacity={canSelectCard ? 0.7 : 1}
@@ -241,7 +237,7 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Card selection modal (Only rendered/accessible if more than 1 card exists) */}
+      {/* Card selection modal */}
       {canSelectCard && (
         <Modal
           visible={dropdownOpen}

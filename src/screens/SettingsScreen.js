@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Modal, Linking, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Modal, Linking, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import Icon from 'react-native-vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { auth } from '../config/firebase'; 
+import { auth, db } from '../config/firebase'; 
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 
 const SupportModal = ({ visible, onClose }) => {
-
   const openWhatsApp = () => {
     const phoneNumber = '+2348107181148'; 
     const url = `whatsapp://send?phone=${phoneNumber}&text=${encodeURIComponent('Hello, I need help with the FynZo app.')}`;
@@ -23,23 +23,18 @@ const SupportModal = ({ visible, onClose }) => {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-
-          {/* Header */}
           <Text style={styles.modalTitle}>Customer Care</Text>
 
-          {/* WhatsApp Option */}
           <TouchableOpacity style={styles.optionContainer} onPress={openWhatsApp}>
             <Text style={styles.optionText}>Chat on WhatsApp</Text>
             <Icon name="logo-whatsapp" size={24} color="#25D366" />
           </TouchableOpacity>
 
-          {/* Email Option */}
           <TouchableOpacity style={styles.optionContainer} onPress={openEmail}>
             <Text style={styles.optionText}>Send an Email</Text>
             <Icon name="mail-outline" size={24} color="#4B0082" />
           </TouchableOpacity>
 
-          {/* Cancel/Close Button */}
           <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
@@ -49,16 +44,45 @@ const SupportModal = ({ visible, onClose }) => {
   );
 };
 
-
 const SettingsScreen = ({ navigation }) => {
   const [isSupportVisible, setIsSupportVisible] = useState(false);
-  
-  // Pulling name and photo from Firebase Auth user profile (or fallback defaults)
-  const currentUser = auth.currentUser;
-  const userName = currentUser?.displayName;
-  const [profileImage, setProfileImage] = useState(currentUser?.photoURL || null);
+  const [userName, setUserName] = useState('');
+  const [profileImage, setProfileImage] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
-  // Function to extract initials for new accounts (e.g., "Push Puttichai" -> "PP")
+  const currentUser = auth.currentUser;
+
+  // Fetch userName and image from the 'users' collection on mount
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      if (!currentUser) {
+        setLoadingProfile(false);
+        return;
+      }
+
+      try {
+        const userDocRef = doc(db, 'users', currentUser.uid);
+        const userDocSnapshot = await getDoc(userDocRef);
+
+        if (userDocSnapshot.exists()) {
+          const data = userDocSnapshot.data();
+          setUserName(data.userName || currentUser.displayName || 'User');
+          setProfileImage(data.image || data.photoURL || null);
+        } else {
+          setUserName(currentUser.displayName || 'User');
+          setProfileImage(currentUser.photoURL || null);
+        }
+      } catch (error) {
+        console.error("Error fetching user profile:", error);
+      } finally {
+        setLoadingProfile(false);
+      }
+    };
+
+    fetchUserProfile();
+  }, [currentUser]);
+
+  // Function to extract initials for fallback avatar
   const getInitials = (name) => {
     if (!name) return "U";
     const parts = name.trim().split(" ");
@@ -68,7 +92,7 @@ const SettingsScreen = ({ navigation }) => {
     return parts[0][0].toUpperCase();
   };
 
-  // Function to pick image from phone gallery
+  // Function to pick image from phone gallery and save to Firestore
   const handlePickImage = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     
@@ -85,7 +109,21 @@ const SettingsScreen = ({ navigation }) => {
     });
 
     if (!pickerResult.canceled && pickerResult.assets && pickerResult.assets.length > 0) {
-      setProfileImage(pickerResult.assets[0].uri);
+      const selectedUri = pickerResult.assets[0].uri;
+      setProfileImage(selectedUri);
+
+      // Save the chosen image URI to the users collection in Firestore
+      if (currentUser) {
+        try {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          await updateDoc(userDocRef, {
+            image: selectedUri
+          });
+        } catch (error) {
+          console.error("Error updating profile image in Firestore:", error);
+          Alert.alert("Error", "Could not save profile image to database.");
+        }
+      }
     }
   };
 
@@ -112,7 +150,11 @@ const SettingsScreen = ({ navigation }) => {
         {/* Profile Section */}
         <View style={styles.profileContainer}>
           <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
-            {profileImage ? (
+            {loadingProfile ? (
+              <View style={styles.initialsContainer}>
+                <ActivityIndicator size="small" color="#fff" />
+              </View>
+            ) : profileImage ? (
               <Image
                 source={{ uri: profileImage }}
                 style={styles.profileImage}
