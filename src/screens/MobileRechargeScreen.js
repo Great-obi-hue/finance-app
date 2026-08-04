@@ -6,13 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../components/ThemeContext';
 
 // Firebase / Firestore imports
-import { db } from '../config/firebase';
-import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../config/firebase';
+import { collection, getDocs, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const MobileRechargeScreen = ({ navigation }) => {
   const { theme } = useTheme();
 
-  // Database Collection States (No mock data)
+  // Database Collection States
   const [accountOptions, setAccountOptions] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -30,23 +30,69 @@ const MobileRechargeScreen = ({ navigation }) => {
   const [newName, setNewName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch real data from Firestore collections on mount
+  // Fetch card numbers (Visa, Master, and general accounts) filtered by the authenticated user
   useEffect(() => {
     const fetchDatabaseData = async () => {
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        setLoadingAccounts(false);
+        setLoadingBeneficiaries(false);
+        return;
+      }
+
       try {
-        // Fetch accounts collection
-        const accountsSnapshot = await getDocs(collection(db, 'accounts'));
-        const accountsList = accountsSnapshot.docs.map(doc => doc.data().cardNumber || doc.data().number);
-        setAccountOptions(accountsList);
+        let cardList = [];
+
+        // 1. Check main 'accounts' collection for card/account numbers
+        const accountsQuery = query(
+          collection(db, 'accounts'),
+          where('userId', '==', currentUser.uid)
+        );
+        const accountsSnapshot = await getDocs(accountsQuery);
+        
+        accountsSnapshot.forEach(doc => {
+          const data = doc.data();
+          const cardNum = data.cardNumber || data.number || data.accountNumber;
+          if (cardNum && !cardList.includes(cardNum)) {
+            cardList.push(cardNum);
+          }
+        });
+
+        // 2. Check specific card subcollections (e.g., visa, master) for card numbers
+        const cardTypes = ['visa', 'master', 'mastercard'];
+        for (const type of cardTypes) {
+          try {
+            const cardQuery = query(
+              collection(db, 'accounts', currentUser.uid, type)
+            );
+            const cardSnapshot = await getDocs(cardQuery);
+            cardSnapshot.forEach(doc => {
+              const data = doc.data();
+              const cardNum = data.cardNumber || data.number || data.accountNumber;
+              if (cardNum && !cardList.includes(cardNum)) {
+                cardList.push(cardNum);
+              }
+            });
+          } catch (subError) {
+            // Subcollection might not exist, proceed safely
+          }
+        }
+
+        setAccountOptions(cardList);
       } catch (error) {
-        console.error("Error fetching accounts:", error);
+        console.error("Error fetching card numbers:", error);
       } finally {
         setLoadingAccounts(false);
       }
 
       try {
-        // Fetch beneficiaries collection
-        const beneficiariesSnapshot = await getDocs(collection(db, 'beneficiaries'));
+        // Fetch user-specific beneficiaries
+        const beneficiariesQuery = query(
+          collection(db, 'beneficiaries'),
+          where('userId', '==', currentUser.uid)
+        );
+        const beneficiariesSnapshot = await getDocs(beneficiariesQuery);
         const beneficiariesList = beneficiariesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         setBeneficiaries(beneficiariesList);
       } catch (error) {
@@ -61,11 +107,14 @@ const MobileRechargeScreen = ({ navigation }) => {
 
   const isFormValid = selectedAccount.trim().length > 0 && phoneNumber.trim().length > 0 && amount.trim().length > 0;
 
-  // Save new name to the beneficiaries collection and update local state
   const handleAddBeneficiary = async () => {
     if (newName.trim()) {
+      const currentUser = auth.currentUser;
+      if (!currentUser) return;
+
       try {
         const beneficiaryDoc = {
+          userId: currentUser.uid,
           name: newName.trim(),
           phone: phoneNumber.trim(),
           createdAt: serverTimestamp(),
@@ -89,26 +138,30 @@ const MobileRechargeScreen = ({ navigation }) => {
     }
   };
 
-  // Save full transaction details to the transactions collection and navigate to confirmation screen
   const handleConfirmTransaction = async () => {
     if (!isFormValid || isSubmitting) return;
+
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      Alert.alert("Error", "User not authenticated.");
+      return;
+    }
 
     setIsSubmitting(true);
 
     const transactionData = {
-      accountNumber: selectedAccount,
+      userId: currentUser.uid,
+      cardNumber: selectedAccount, // Selected card number for payment
       phoneNumber: phoneNumber,
-      amount: amount,
+      amount: Number(amount) || amount,
       type: 'mobileRecharge',
       beneficiaryName: selectedBeneficiary ? selectedBeneficiary.name : 'Direct Entry',
       createdAt: serverTimestamp(),
     };
 
     try {
-      // Save record to the 'transactions' collection
       await addDoc(collection(db, 'transactions'), transactionData);
 
-      // Navigate to confirmation screen with complete details
       navigation.navigate('MobileConfirm', { 
         account: selectedAccount, 
         recipient: phoneNumber, 
@@ -138,7 +191,7 @@ const MobileRechargeScreen = ({ navigation }) => {
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
-          {/* Account/Card Dropdown Trigger */}
+          {/* Card/Account Dropdown Trigger */}
           <TouchableOpacity 
             style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]} 
             onPress={() => setIsAccountModalVisible(true)}
@@ -168,7 +221,6 @@ const MobileRechargeScreen = ({ navigation }) => {
               </View>
             </TouchableOpacity>
 
-            {/* Render up to 2 Beneficiaries from DB with Initials */}
             {loadingBeneficiaries ? (
               <View style={[styles.directoryCardWrapper, { borderColor: theme.border, justifyContent: 'center', alignItems: 'center' }]}>
                 <ActivityIndicator size="small" color="#4c669f" />
@@ -264,7 +316,7 @@ const MobileRechargeScreen = ({ navigation }) => {
 
         </ScrollView>
 
-        {/* Account Selection Modal */}
+        {/* Card Selection Modal */}
         <Modal
           visible={isAccountModalVisible}
           transparent={true}
@@ -274,7 +326,7 @@ const MobileRechargeScreen = ({ navigation }) => {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Choose account:</Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Choose card / account:</Text>
                 <TouchableOpacity onPress={() => setIsAccountModalVisible(false)}>
                   <Ionicons name="close" size={20} color={theme.text} />
                 </TouchableOpacity>
@@ -282,20 +334,24 @@ const MobileRechargeScreen = ({ navigation }) => {
 
               {loadingAccounts ? (
                 <ActivityIndicator size="small" color="#4c669f" style={{ marginVertical: 20 }} />
+              ) : accountOptions.length === 0 ? (
+                <Text style={[styles.emptyText, { color: '#9CA3AF', textAlign: 'center', marginVertical: 20 }]}>
+                  No cards found.
+                </Text>
               ) : (
-                accountOptions.map((account, index) => {
-                  const isSelected = selectedAccount === account;
+                accountOptions.map((cardNum, index) => {
+                  const isSelected = selectedAccount === cardNum;
                   return (
                     <TouchableOpacity
                       key={index}
                       style={styles.modalItem}
                       onPress={() => {
-                        setSelectedAccount(account);
+                        setSelectedAccount(cardNum);
                         setIsAccountModalVisible(false);
                       }}
                     >
                       <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
-                        {account}
+                        {cardNum}
                       </Text>
                       {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
                     </TouchableOpacity>
@@ -394,9 +450,11 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+
   container: {
     flex: 1,
   },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -404,18 +462,22 @@ const styles = StyleSheet.create({
     paddingTop: 70,
     paddingBottom: 30,
   },
+
   backButton: {
     marginRight: 10,
   },
+
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
   },
+
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 10,
     paddingBottom: 40,
   },
+
   dropdownSelector: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -426,32 +488,39 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginBottom: 20,
   },
+
   dropdownText: {
     fontSize: 14,
   },
+
   placeholderText: {
     color: '#9CA3AF',
   },
+
   directoryHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
+
   sectionLabel: {
     fontSize: 13,
     marginBottom: 8,
     fontWeight: '500',
   },
+
   findBeneficiaryText: {
     fontSize: 13,
     color: '#4c669f',
     fontWeight: '600',
   },
+
   directoryRow: {
     flexDirection: 'row',
     marginBottom: 20,
   },
+
   directoryAddCard: {
     width: '31%',
     height: 90,
@@ -461,6 +530,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: '3.5%',
   },
+
   plusIconContainer: {
     width: 36,
     height: 36,
@@ -469,6 +539,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   directoryCardWrapper: {
     width: '31%',
     height: 90,
@@ -477,18 +548,21 @@ const styles = StyleSheet.create({
     marginRight: '3.5%',
     overflow: 'hidden',
   },
+
   directoryCardInactive: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
   },
+
   directoryCardActive: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
   },
+
   initialsAvatar: {
     width: 40,
     height: 40,
@@ -498,22 +572,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
+
   initialsTextActive: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
   },
+
   initialsTextInactive: {
     fontSize: 16,
     fontWeight: '700',
   },
+
   avatarName: {
     fontSize: 12,
     fontWeight: '600',
   },
+
   avatarNameActive: {
     color: '#FFFFFF',
   },
+
   input: {
     borderWidth: 1,
     borderRadius: 12,
@@ -522,31 +601,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 20,
   },
+
   buttonWrapper: {
     width: '100%',
     borderRadius: 12,
     overflow: 'hidden',
     marginTop: 10,
   },
+
   confirmButton: {
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
   },
+
   confirmButtonDisabled: {
     backgroundColor: '#F3F4F6',
   },
+
   confirmTextActive: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
   },
+
   confirmTextDisabled: {
     color: '#9CA3AF',
     fontSize: 16,
     fontWeight: '600',
   },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
@@ -554,67 +639,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 24,
   },
+
   modalContent: {
     width: '100%',
     borderRadius: 20,
     paddingVertical: 20,
     paddingHorizontal: 24,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
     shadowOpacity: 0.15,
     shadowRadius: 12,
     elevation: 8,
     maxHeight: '70%',
   },
+
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 16,
   },
+
   modalTitle: {
     fontSize: 16,
     fontWeight: '700',
   },
+
   modalItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
   },
+
   modalItemText: {
     fontSize: 15,
     fontWeight: '500',
   },
+
   modalItemTextSelected: {
     color: '#4c669f',
     fontWeight: '700',
   },
+
   modalAddButtonWrapper: {
     borderRadius: 12,
     overflow: 'hidden',
     marginTop: 10,
   },
+
   modalAddButton: {
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
   },
+
   modalAddButtonText: {
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '600',
   },
+
   beneficiaryListScroll: {
     maxHeight: 250,
   },
+
   findModalItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 0.5,
   },
+
   findModalAvatar: {
     width: 36,
     height: 36,
@@ -623,10 +723,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   findModalName: {
     fontSize: 15,
     fontWeight: '500',
   },
 });
-
 export default MobileRechargeScreen;

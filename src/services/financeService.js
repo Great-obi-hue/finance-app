@@ -415,7 +415,7 @@ export const fetchGreeting = async () => {
         const user = userSnap.data();
 
         return {
-            greetingName: user.username,
+            greetingName: user.userName,
         };
 
     } catch (error) {
