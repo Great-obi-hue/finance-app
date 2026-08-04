@@ -447,49 +447,286 @@ const MobileRechargeScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 70, paddingBottom: 30 },
-  backButton: { marginRight: 10 },
-  headerTitle: { fontSize: 18, fontWeight: '600' },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 40 },
-  dropdownSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 20 },
-  dropdownText: { fontSize: 14 },
-  placeholderText: { color: '#9CA3AF' },
-  directoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionLabel: { fontSize: 13, marginBottom: 8, fontWeight: '500' },
-  findBeneficiaryText: { fontSize: 13, color: '#4c669f', fontWeight: '600' },
-  directoryRow: { flexDirection: 'row', marginBottom: 20 },
-  directoryAddCard: { width: '31%', height: 90, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: '3.5%' },
-  plusIconContainer: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-  directoryCardWrapper: { width: '31%', height: 90, borderRadius: 16, borderWidth: 1, marginRight: '3.5%', overflow: 'hidden' },
-  directoryCardInactive: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  directoryCardActive: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  initialsAvatar: { width: 40, height: 40, borderRadius: 20, marginBottom: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.2)' },
-  initialsTextActive: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  initialsTextInactive: { fontSize: 16, fontWeight: '700' },
-  avatarName: { fontSize: 12, fontWeight: '600' },
-  avatarNameActive: { color: '#FFFFFF' },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 14, marginBottom: 20 },
-  buttonWrapper: { width: '100%', borderRadius: 12, overflow: 'hidden', marginTop: 10 },
-  confirmButton: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  confirmButtonDisabled: { backgroundColor: '#F3F4F6' },
-  confirmTextActive: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  confirmTextDisabled: { color: '#9CA3AF', fontSize: 16, fontWeight: '600' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
-  modalContent: { width: '100%', borderRadius: 20, paddingVertical: 20, paddingHorizontal: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 8, maxHeight: '70%' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  modalTitle: { fontSize: 16, fontWeight: '700' },
-  modalItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  modalItemText: { fontSize: 15, fontWeight: '500' },
-  modalItemTextSelected: { color: '#4c669f', fontWeight: '700' },
-  modalAddButtonWrapper: { borderRadius: 12, overflow: 'hidden', marginTop: 10 },
-  modalAddButton: { paddingVertical: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  modalAddButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  beneficiaryListScroll: { maxHeight: 250 },
-  findModalItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 0.5 },
-  findModalAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 12, alignItems: 'center', justifyContent: 'center' },
-  findModalName: { fontSize: 15, fontWeight: '500' },
-});
+  safeArea: {
+    flex: 1,
+  },
 
+  container: {
+    flex: 1,
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 30,
+  },
+
+  backButton: {
+    marginRight: 10,
+  },
+
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 40,
+  },
+
+  dropdownSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 20,
+  },
+
+  dropdownText: {
+    fontSize: 14,
+  },
+
+  placeholderText: {
+    color: '#9CA3AF',
+  },
+
+  directoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  sectionLabel: {
+    fontSize: 13,
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+
+  findBeneficiaryText: {
+    fontSize: 13,
+    color: '#4c669f',
+    fontWeight: '600',
+  },
+
+  directoryRow: {
+    flexDirection: 'row',
+    marginBottom: 20,
+  },
+
+  directoryAddCard: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: '3.5%',
+  },
+
+  plusIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  directoryCardWrapper: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginRight: '3.5%',
+    overflow: 'hidden',
+  },
+
+  directoryCardInactive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+
+  directoryCardActive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+
+  initialsAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginBottom: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+
+  initialsTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  initialsTextInactive: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  avatarName: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  avatarNameActive: {
+    color: '#FFFFFF',
+  },
+
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    marginBottom: 20,
+  },
+
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+
+  confirmButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+
+  confirmButtonDisabled: {
+    backgroundColor: '#F3F4F6',
+  },
+
+  confirmTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  confirmTextDisabled: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+
+  modalContent: {
+    width: '100%',
+    borderRadius: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    maxHeight: '70%',
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+
+  modalItemText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  modalItemTextSelected: {
+    color: '#4c669f',
+    fontWeight: '700',
+  },
+
+  modalAddButtonWrapper: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+
+  modalAddButton: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+
+  modalAddButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  beneficiaryListScroll: {
+    maxHeight: 250,
+  },
+
+  findModalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 0.5,
+  },
+
+  findModalAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  findModalName: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+});
 export default MobileRechargeScreen;
