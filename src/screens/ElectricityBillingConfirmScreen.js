@@ -15,10 +15,16 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
-
-// Firebase imports
 import { auth, db } from '../config/firebase';
-import { collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  addDoc,
+  getDoc,
+  doc,
+  updateDoc,
+  serverTimestamp
+} from 'firebase/firestore';
+
 
 const TAX_RATE = 0.1; // 10%
 
@@ -47,52 +53,89 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
   // Fetch cards/accounts from subcollections ('visa', 'master') under accounts -> {userId}
   useEffect(() => {
     const fetchUserCards = async () => {
+
       const currentUser = auth.currentUser;
+
       if (!currentUser) {
         setFetchingCards(false);
         return;
       }
 
       try {
-        const cardTypes = ['visa', 'master'];
+
+        const accountRef = doc(
+          db,
+          "accounts",
+          currentUser.uid
+        );
+
+        const accountSnap = await getDoc(accountRef);
+
         const fetchedCards = [];
 
-        for (const type of cardTypes) {
-          const cardColRef = collection(db, 'accounts', currentUser.uid, type);
-          const querySnapshot = await getDocs(cardColRef);
-          
-          querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.cardNumber) {
-              fetchedCards.push({
-                id: `${type}-${docSnap.id}`,
-                cardType: type,
-                cardNumber: data.cardNumber,
-                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
-                fullName: data.fullName || '',
-                balance: data.balance || 0,
-              });
-            }
-          });
+        if (accountSnap.exists()) {
+
+          const accountData = accountSnap.data();
+
+          if (accountData.visa?.cardNumber) {
+
+            fetchedCards.push({
+              id: "visa",
+              cardType: "visa",
+              cardNumber: accountData.visa.cardNumber,
+              balance: accountData.visa.balance || 0,
+              label: `VISA •••• ${accountData.visa.cardNumber.slice(-4)}`
+            });
+
+          }
+          if (accountData.master?.cardNumber) {
+
+            fetchedCards.push({
+              id: "master",
+              cardType: "master",
+              cardNumber: accountData.master.cardNumber,
+              balance: accountData.master.balance || 0,
+              label: `MASTERCARD •••• ${accountData.master.cardNumber.slice(-4)}`
+            });
+
+          }
+
         }
 
+        console.log("ELECTRICITY CARDS:", fetchedCards);
+
         setCards(fetchedCards);
+
         if (fetchedCards.length > 0) {
           setSelectedCard(fetchedCards[0]);
         }
-      } catch (error) {
-        console.error('Error fetching cards:', error);
-        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
-      } finally {
-        setFetchingCards(false);
-      }
-    };
 
+      } catch (error) {
+
+        console.log(
+          "Error fetching electricity cards:",
+          error
+        );
+
+        Alert.alert(
+          "Error",
+          "Failed to load payment cards."
+        );
+
+      } finally {
+
+        setFetchingCards(false);
+
+      }
+
+    };
     fetchUserCards();
+
   }, []);
 
   const handlePay = async () => {
     const currentUser = auth.currentUser;
+
     if (!currentUser) {
       Alert.alert('Error', 'No authenticated user found. Please log in again.');
       return;
@@ -106,6 +149,53 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
     setLoading(true);
 
     try {
+
+      // Get current account balance
+      const accountRef = doc(
+        db,
+        "accounts",
+        currentUser.uid
+      );
+
+      const accountSnap = await getDoc(accountRef);
+
+      if (!accountSnap.exists()) {
+        throw new Error("Account not found");
+      }
+
+
+      const accountData = accountSnap.data();
+
+      const selectedType = selectedCard.cardType; // visa or master
+
+
+      const currentBalance = Number(
+        accountData[selectedType]?.balance || 0
+      );
+
+
+      if (currentBalance < total) {
+
+        Alert.alert(
+          "Insufficient Balance",
+          "Your card balance is not enough for this payment."
+        );
+
+        setLoading(false);
+        return;
+      }
+
+
+      // Deduct money from selected card
+      const newBalance = currentBalance - total;
+
+
+      await updateDoc(accountRef, {
+        [`${selectedType}.balance`]: newBalance,
+      });
+
+
+      // Save transaction
       const transactionData = {
         userId: currentUser.uid,
         company,
@@ -114,13 +204,22 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
         tax,
         total,
         accountUsed: selectedCard.label,
-        type: 'electric',
+        cardType: selectedCard.cardType,
+        cardNumber: selectedCard.cardNumber,
+        type: 'electricBill',
         status: 'successful',
         createdAt: serverTimestamp(),
       };
 
-      await addDoc(collection(db, 'transactions'), transactionData);
+
+      await addDoc(
+        collection(db, 'transactions'),
+        transactionData
+      );
+
+
       setLoading(false);
+
 
       navigation.navigate('ElectricityBillingSuccessful', {
         company,
@@ -129,10 +228,20 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
         tax,
         total,
       });
+
+
     } catch (error) {
+
       setLoading(false);
 
+      console.error(
+        "Electricity payment error:",
+        error
+      );
+
+
       try {
+
         await addDoc(collection(db, 'transactions'), {
           userId: currentUser.uid,
           company,
@@ -141,18 +250,29 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
           tax,
           total,
           accountUsed: selectedCard ? selectedCard.label : 'N/A',
+          type: 'electricBill',
           status: 'failed',
           createdAt: serverTimestamp(),
         });
+
       } catch (err) {
-        console.error(err);
+
+        console.error(
+          "Failed transaction logging error:",
+          err
+        );
+
       }
 
-      Alert.alert('Payment Failed', error.message || 'An error occurred while processing your payment.');
+
+      Alert.alert(
+        'Payment Failed',
+        error.message || 'An error occurred while processing your payment.'
+      );
     }
   };
 
-  const canSelectCard = cards.length > 1;
+  const canSelectCard = cards.length > 0;
 
   return (
     <SafeAreaView style={styles.container}>

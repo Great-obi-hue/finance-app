@@ -83,20 +83,39 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
 
     useEffect(() => {
         async function loadReport() {
-            setLoading(true);
-            const data = await fetchTransactionReport();
+            try {
+                console.log("LOAD REPORT STARTED");
 
-            const balances = await fetchCardBalances();
-            setVisaBalance(balances.visaBalance);
-            setMasterBalance(balances.masterBalance);
+                setLoading(true);
 
-            const validData = data || [];
-            setRawTransactions(validData);
-            setSections(groupTransactionsByDate(validData));
-            setLoading(false);
+                const data = await fetchTransactionReport();
+
+                console.log("REPORT DATA:", data);
+
+                const balances = await fetchCardBalances();
+
+                console.log("BALANCES:", balances);
+
+                setVisaBalance(balances.visaBalance);
+                setMasterBalance(balances.masterBalance);
+
+                const validData = data || [];
+
+                setRawTransactions(validData);
+                setSections(groupTransactionsByDate(validData));
+
+            } catch (error) {
+                console.log("LOAD REPORT ERROR:", error);
+            } finally {
+                setLoading(false);
+            }
         }
-        loadReport();
-    }, []);
+
+        const unsubscribe = navigation.addListener("focus", loadReport);
+
+        return unsubscribe;
+
+    }, [navigation]);
 
 
     const [visaBalance, setVisaBalance] = useState(0);

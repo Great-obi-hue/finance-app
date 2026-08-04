@@ -16,7 +16,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
 import { db, auth } from '../config/firebase';
-import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  getDocs,
+  getDoc,
+  doc,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore";
 
 const TAX_RATE = 0.1; // 10%
 
@@ -39,114 +47,133 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   useEffect(() => {
     const fetchUserCards = async () => {
       const currentUser = auth.currentUser;
+
       if (!currentUser) {
         setFetchingCards(false);
         return;
       }
 
       try {
-        // Fetching sub-documents (e.g., visa, master) from accounts -> {userId}
-        const cardsCollectionRef = collection(db, 'accounts', currentUser.uid, 'userCards'); // Or change 'userCards' if your subcollection has a different name
-        
-        // Alternatively, if subcollections are dynamic like 'visa' and 'master' right under the user doc, 
-        // we can fetch all collections or subcollections. Let's use collection(db, 'accounts', currentUser.uid, 'cards') 
-        // or check directly inside the user doc path. Let's pull from the subcollection matching your exact layout:
-        
-        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'visa')); // Or standard sub-documents check
-        
-        // Let's grab both typical 'visa' and 'master' subdocuments dynamically:
-        const cardTypes = ['visa', 'master'];
-        const fetchedCards = [];
+        const accountRef = doc(db, "accounts", currentUser.uid);
 
-        for (const cardType of cardTypes) {
-          const cardDocRef = collection(db, 'accounts', currentUser.uid, cardType);
-          // If you store them as documents under the userId directly:
-          // Let's use collection(db, 'accounts', currentUser.uid) subcollections scan:
+        const accountSnap = await getDoc(accountRef);
+        console.log("Document exists:", accountSnap.exists());
+
+        if (accountSnap.exists()) {
+          console.log(accountSnap.data());
         }
 
-        // To handle generic sub-documents under accounts/{userId}:
-        const userDocSubcollectionsRef = collection(db, 'accounts', currentUser.uid, 'cards'); // Adjust based on your exact subcollection name
-        
-        // Let's implement a robust fetch for sub-documents under accounts/{userId} (like visa, master):
-        const subColSnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); 
-        // If your subcollection name is 'cards' or if visa/master are individual documents inside a subcollection:
-        
-        // Let's query standard subcollections 'visa' and 'master' as documents:
-        const visaRef = collection(db, 'accounts', currentUser.uid);
-        
-        // Let's read subcollections directly:
-        const subDocsQuery = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); // fallback check
-        
-        // Direct approach for sub-documents 'visa' and 'master' under accounts/{userId}:
-        const possibleCardTypes = ['visa', 'master'];
-        for (const type of possibleCardTypes) {
-          const specificCardCol = collection(db, 'accounts', currentUser.uid, type);
-          const snap = await getDocs(specificCardCol);
-          snap.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.cardNumber) {
-              fetchedCards.push({
-                id: `${type}-${docSnap.id}`,
-                cardType: type,
-                cardNumber: data.cardNumber,
-                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
-                fullName: data.fullName || '',
-                balance: data.balance || 0,
-              });
-            }
-          });
+        const fetchedCards = [];
+
+        if (accountSnap.exists()) {
+          const accountData = accountSnap.data();
+
+          if (accountData.master) {
+            fetchedCards.push({
+              id: "master",
+              ...accountData.master,
+              label: `Mastercard •••• ${accountData.master.cardNumber.slice(-4)}`,
+            });
+          }
+
+          if (accountData.visa) {
+            fetchedCards.push({
+              id: "visa",
+              ...accountData.visa,
+              label: `Visa •••• ${accountData.visa.cardNumber.slice(-4)}`,
+            });
+          }
         }
 
         setCards(fetchedCards);
+
         if (fetchedCards.length > 0) {
           setSelectedCard(fetchedCards[0]);
         }
+
       } catch (error) {
-        console.error('Error fetching cards:', error);
-        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
+        console.log(error);
       } finally {
         setFetchingCards(false);
       }
     };
-
     fetchUserCards();
   }, []);
 
   const handlePay = async () => {
     const currentUser = auth.currentUser;
+
     if (!currentUser) {
-      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      Alert.alert("Error", "No authenticated user found. Please log in again.");
       return;
     }
 
     if (!selectedCard) {
-      Alert.alert('Error', 'Please select a payment card or account.');
+      Alert.alert("Error", "Please select a payment card or account.");
       return;
     }
+
     setLoading(true);
+
     try {
-      await addDoc(collection(db, 'transactions'), {
+      const accountRef = doc(db, "accounts", currentUser.uid);
+      const accountSnap = await getDoc(accountRef);
+
+      if (!accountSnap.exists()) {
+        Alert.alert("Error", "Account not found.");
+        return;
+      }
+
+      const accountData = accountSnap.data();
+
+      const selectedType = selectedCard.cardType; // "master" or "visa"
+
+      if (!accountData[selectedType]) {
+        Alert.alert("Error", "Selected card not found.");
+        return;
+      }
+
+      const currentBalance = Number(accountData[selectedType].balance);
+
+      if (currentBalance < total) {
+        Alert.alert("Insufficient Balance", "You don't have enough balance.");
+        return;
+      }
+
+      const newBalance = currentBalance - total;
+
+      // Update card balance
+      await updateDoc(accountRef, {
+        [`${selectedType}.balance`]: newBalance,
+      });
+
+      // Save transaction
+      await addDoc(collection(db, "transactions"), {
         userId: currentUser.uid,
-        waterBoard: waterBoard || '',
-        billNumber: billNumber || '',
+        waterBoard: waterBoard || "",
+        billNumber: billNumber || "",
         amount: numericAmount,
-        tax: tax,
-        total: total,
-        accountUsed: selectedCard ? selectedCard.label : 'Default Card',
-        type: 'water',
-        status: 'successful',
+        tax,
+        total,
+        accountUsed: selectedCard.label,
+        cardNumber: selectedCard.cardNumber,
+        cardType: selectedCard.cardType,
+        type: "waterBill",
+        status: "successful",
         createdAt: serverTimestamp(),
       });
 
-      navigation.navigate('WaterBillingSuccessful', {
+      navigation.navigate("WaterBillingSuccessful", {
         waterBoard,
         billNumber,
         amount: numericAmount,
         tax,
         total,
       });
+
     } catch (error) {
-      console.error('Error saving water billing transaction:', error);
+      console.error("Error:", error);
+      Alert.alert("Error", "Payment failed.");
     } finally {
       setLoading(false);
     }

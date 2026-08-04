@@ -7,15 +7,15 @@ import { useTheme } from '../components/ThemeContext';
 
 // Firebase / Firestore imports
 import { auth, db } from '../config/firebase';
-import { collection, getDocs, query, where, orderBy, limit, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, getDoc, query, where, orderBy, limit, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 
 const MobileConfirmScreen = ({ route, navigation }) => {
   const { theme } = useTheme();
 
   const [loading, setLoading] = useState(true);
   const [transactionId, setTransactionId] = useState(null);
-  
-  const [accountValue, setAccountValue] = useState('');
+
+  const [accountValue, setAccountValue] = useState(null);
   const [toValue, setToValue] = useState('');
   const [amountValue, setAmountValue] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
@@ -24,7 +24,7 @@ const MobileConfirmScreen = ({ route, navigation }) => {
   useEffect(() => {
     const fetchLatestTransaction = async () => {
       const currentUser = auth.currentUser;
-      
+
       try {
         if (currentUser) {
           const q = query(
@@ -40,8 +40,10 @@ const MobileConfirmScreen = ({ route, navigation }) => {
             const data = docSnap.data();
 
             setTransactionId(docSnap.id);
-            setAccountValue(data.accountNumber || data.accountUsed || '');
-            setToValue(data.phoneNumber || '');
+            setAccountValue({
+              type: data.cardType,
+              cardNumber: data.cardNumber,
+            }); setToValue(data.phoneNumber || '');
             setAmountValue(data.amount ? String(data.amount) : '');
           } else {
             fallbackToParams();
@@ -58,7 +60,8 @@ const MobileConfirmScreen = ({ route, navigation }) => {
     };
 
     const fallbackToParams = () => {
-      const { account = '', recipient = '', initialAmount = '' } = route?.params || {};
+      const { account = null, recipient = '', initialAmount = '' } = route?.params || {};
+
       setAccountValue(account);
       setToValue(recipient);
       setAmountValue(initialAmount);
@@ -70,27 +73,98 @@ const MobileConfirmScreen = ({ route, navigation }) => {
   // Update the latest transaction record in the collection with any edited inputs before confirming
   const handleConfirm = async () => {
     if (isUpdating) return;
+
     setIsUpdating(true);
 
     try {
-      if (transactionId) {
-        const transactionRef = doc(db, 'transactions', transactionId);
-        await updateDoc(transactionRef, {
-          accountNumber: accountValue,
-          phoneNumber: toValue,
-          amount: Number(amountValue) || amountValue,
-          updatedAt: serverTimestamp(),
-        });
+
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        Alert.alert("Error", "User not logged in");
+        return;
       }
 
-      navigation.navigate('MobileSuccessful', {
-        account: accountValue,
-        recipient: toValue,
-        amount: amountValue,
+      const accountRef = doc(
+        db,
+        "accounts",
+        currentUser.uid
+      );
+
+      const accountSnap = await getDoc(accountRef);
+
+      if (!accountSnap.exists()) {
+        Alert.alert("Error", "Account not found");
+        return;
+      }
+
+      const accountData = accountSnap.data();
+
+
+      if (!accountValue) {
+        Alert.alert("Error", "No payment card selected");
+        return;
+      }
+      const cardType = accountValue.type;
+      // visa or master
+
+      const currentBalance =
+        accountData[cardType]?.balance || 0;
+      const rechargeAmount =
+        Number(amountValue);
+
+      if (currentBalance < rechargeAmount) {
+        Alert.alert(
+          "Insufficient balance",
+          "Your card does not have enough funds."
+        );
+        return;
+      }
+      await updateDoc(accountRef, {
+
+        [`${cardType}.balance`]:
+          currentBalance - rechargeAmount
+
       });
+
+      if (transactionId) {
+
+        const transactionRef = doc(
+          db,
+          "transactions",
+          transactionId
+        );
+        await updateDoc(transactionRef, {
+
+          cardNumber: accountValue.cardNumber,
+          cardType: accountValue.type,
+          accountUsed: `${accountValue.type.toUpperCase()} •••• ${accountValue.cardNumber.slice(-4)}`,
+          phoneNumber: toValue,
+          amount: rechargeAmount,
+          status: "successful",
+          updatedAt: serverTimestamp(),
+
+        });
+
+      }
+      navigation.navigate(
+        'MobileSuccessful',
+        {
+          account: accountValue,
+          recipient: toValue,
+          amount: amountValue,
+        }
+      );
     } catch (error) {
-      Alert.alert("Error", "Could not update transaction details in database.");
+
+      console.log(error);
+
+      Alert.alert(
+        "Error",
+        "Payment failed."
+      );
     } finally {
+
       setIsUpdating(false);
     }
   };
@@ -108,7 +182,7 @@ const MobileConfirmScreen = ({ route, navigation }) => {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        
+
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
@@ -124,8 +198,11 @@ const MobileConfirmScreen = ({ route, navigation }) => {
           <Text style={[styles.sectionLabel, { color: theme.text, marginTop: 10 }]}>From</Text>
           <TextInput
             style={[styles.input, styles.readOnlyInput, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-            value={accountValue}
-            editable={false}
+            value={
+              accountValue
+                ? `${accountValue.type.toUpperCase()} •••• ${accountValue.cardNumber.slice(-4)}`
+                : ''
+            } editable={false}
           />
 
           {/* To Field (Editable & synced with collection) */}

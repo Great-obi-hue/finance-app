@@ -7,8 +7,16 @@ import { useTheme } from '../components/ThemeContext';
 
 // Firebase / Firestore imports
 import { auth, db } from '../config/firebase';
-import { collection, getDocs, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
-
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  addDoc,
+  serverTimestamp,
+  doc,
+  getDoc
+} from 'firebase/firestore';
 const MobileRechargeScreen = ({ navigation }) => {
   const { theme } = useTheme();
 
@@ -21,7 +29,7 @@ const MobileRechargeScreen = ({ navigation }) => {
   const [selectedAccount, setSelectedAccount] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [amount, setAmount] = useState('');
-  
+
   const [isAccountModalVisible, setIsAccountModalVisible] = useState(false);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [isFindModalVisible, setIsFindModalVisible] = useState(false);
@@ -32,7 +40,9 @@ const MobileRechargeScreen = ({ navigation }) => {
 
   // Fetch card numbers (Visa, Master, and general accounts) filtered by the authenticated user
   useEffect(() => {
+
     const fetchDatabaseData = async () => {
+
       const currentUser = auth.currentUser;
 
       if (!currentUser) {
@@ -42,70 +52,111 @@ const MobileRechargeScreen = ({ navigation }) => {
       }
 
       try {
-        let cardList = [];
 
-        // 1. Check main 'accounts' collection for card/account numbers
-        const accountsQuery = query(
-          collection(db, 'accounts'),
-          where('userId', '==', currentUser.uid)
+        const cardList = [];
+
+        const accountRef = doc(
+          db,
+          "accounts",
+          currentUser.uid
         );
-        const accountsSnapshot = await getDocs(accountsQuery);
-        
-        accountsSnapshot.forEach(doc => {
-          const data = doc.data();
-          const cardNum = data.cardNumber || data.number || data.accountNumber;
-          if (cardNum && !cardList.includes(cardNum)) {
-            cardList.push(cardNum);
-          }
-        });
 
-        // 2. Check specific card subcollections (e.g., visa, master) for card numbers
-        const cardTypes = ['visa', 'master', 'mastercard'];
-        for (const type of cardTypes) {
-          try {
-            const cardQuery = query(
-              collection(db, 'accounts', currentUser.uid, type)
-            );
-            const cardSnapshot = await getDocs(cardQuery);
-            cardSnapshot.forEach(doc => {
-              const data = doc.data();
-              const cardNum = data.cardNumber || data.number || data.accountNumber;
-              if (cardNum && !cardList.includes(cardNum)) {
-                cardList.push(cardNum);
-              }
+        const accountSnap = await getDoc(accountRef);
+
+
+        if (accountSnap.exists()) {
+
+          const accountData = accountSnap.data();
+
+
+          if (accountData.visa?.cardNumber) {
+
+            cardList.push({
+              id: "visa",
+              type: "visa",
+              cardNumber: accountData.visa.cardNumber,
+              balance: accountData.visa.balance
             });
-          } catch (subError) {
-            // Subcollection might not exist, proceed safely
+
           }
+
+
+          if (accountData.master?.cardNumber) {
+
+            cardList.push({
+              id: "master",
+              type: "master",
+              cardNumber: accountData.master.cardNumber,
+              balance: accountData.master.balance
+            });
+
+          }
+
         }
 
+
         setAccountOptions(cardList);
+
+
       } catch (error) {
-        console.error("Error fetching card numbers:", error);
+
+        console.log(
+          "Error fetching cards:",
+          error
+        );
+
       } finally {
+
         setLoadingAccounts(false);
+
       }
 
+
+
       try {
-        // Fetch user-specific beneficiaries
+
         const beneficiariesQuery = query(
-          collection(db, 'beneficiaries'),
-          where('userId', '==', currentUser.uid)
+          collection(db, "beneficiaries"),
+          where(
+            "userId",
+            "==",
+            currentUser.uid
+          )
         );
-        const beneficiariesSnapshot = await getDocs(beneficiariesQuery);
-        const beneficiariesList = beneficiariesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setBeneficiaries(beneficiariesList);
+        const beneficiariesSnapshot =
+          await getDocs(beneficiariesQuery);
+
+        const list =
+          beneficiariesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+
+        setBeneficiaries(list);
+
+
       } catch (error) {
-        console.error("Error fetching beneficiaries:", error);
+
+        console.log(
+          "Error fetching beneficiaries:",
+          error
+        );
+
       } finally {
+
         setLoadingBeneficiaries(false);
+
       }
     };
 
     fetchDatabaseData();
+
   }, []);
 
-  const isFormValid = selectedAccount.trim().length > 0 && phoneNumber.trim().length > 0 && amount.trim().length > 0;
+  const isFormValid =
+    selectedAccount &&
+    phoneNumber.trim().length > 0 &&
+    amount.trim().length > 0;
 
   const handleAddBeneficiary = async () => {
     if (newName.trim()) {
@@ -121,7 +172,7 @@ const MobileRechargeScreen = ({ navigation }) => {
         };
 
         const docRef = await addDoc(collection(db, 'beneficiaries'), beneficiaryDoc);
-        
+
         const newEntry = {
           id: docRef.id,
           name: newName.trim(),
@@ -151,7 +202,8 @@ const MobileRechargeScreen = ({ navigation }) => {
 
     const transactionData = {
       userId: currentUser.uid,
-      cardNumber: selectedAccount, // Selected card number for payment
+      cardNumber: selectedAccount.cardNumber,
+      cardType: selectedAccount.type,
       phoneNumber: phoneNumber,
       amount: Number(amount) || amount,
       type: 'mobileRecharge',
@@ -162,11 +214,11 @@ const MobileRechargeScreen = ({ navigation }) => {
     try {
       await addDoc(collection(db, 'transactions'), transactionData);
 
-      navigation.navigate('MobileConfirm', { 
-        account: selectedAccount, 
-        recipient: phoneNumber, 
-        initialAmount: amount,
-        beneficiaryName: transactionData.beneficiaryName 
+      navigation.navigate('MobileConfirm', {
+        transactionId: docRef.id,
+        account: selectedAccount,
+        recipient: phoneNumber,
+        initialAmount: amount
       });
     } catch (error) {
       Alert.alert("Error", "Failed to save transaction record.");
@@ -180,7 +232,7 @@ const MobileRechargeScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        
+
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
@@ -190,14 +242,16 @@ const MobileRechargeScreen = ({ navigation }) => {
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          
+
           {/* Card/Account Dropdown Trigger */}
-          <TouchableOpacity 
-            style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]} 
+          <TouchableOpacity
+            style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={() => setIsAccountModalVisible(true)}
           >
             <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText, { color: selectedAccount ? theme.text : '#9CA3AF' }]}>
-              {selectedAccount ? selectedAccount : 'Choose account / card'}
+              {selectedAccount
+                ? selectedAccount.cardNumber
+                : 'Choose account / card'}
             </Text>
             <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
@@ -212,7 +266,7 @@ const MobileRechargeScreen = ({ navigation }) => {
 
           <View style={styles.directoryRow}>
             {/* Add Button Card */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.directoryAddCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               onPress={() => setIsAddModalVisible(true)}
             >
@@ -339,19 +393,19 @@ const MobileRechargeScreen = ({ navigation }) => {
                   No cards found.
                 </Text>
               ) : (
-                accountOptions.map((cardNum, index) => {
-                  const isSelected = selectedAccount === cardNum;
+                accountOptions.map((card, index) => {
+                  const isSelected = selectedAccount?.id === card.id;
                   return (
                     <TouchableOpacity
                       key={index}
                       style={styles.modalItem}
                       onPress={() => {
-                        setSelectedAccount(cardNum);
+                        setSelectedAccount(card);
                         setIsAccountModalVisible(false);
                       }}
                     >
                       <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
-                        {cardNum}
+                        {card.type.toUpperCase()} •••• {card.cardNumber.slice(-4)}
                       </Text>
                       {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
                     </TouchableOpacity>
