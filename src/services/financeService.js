@@ -197,6 +197,28 @@ const FALLBACK_TRANSACTIONS = [
         iconBg: "#22C55E",
         createdAt: new Date().toISOString(),
     },
+    {
+        id: "txn_004",
+        type: "deposit",
+        depositMethod: "Bank Transfer",
+        amount: "+ ₦1,500.00",
+        status: "Failed",
+        isExpense: false,
+        icon: "close-circle-outline",
+        iconBg: "#EF4444",
+        createdAt: new Date().toISOString(),
+    },
+    {
+        id: "txn_005",
+        type: "deposit",
+        depositMethod: "Card",
+        amount: "+ ₦750.00",
+        status: "Pending",
+        isExpense: false,
+        icon: "time-outline",
+        iconBg: "#F59E0B",
+        createdAt: new Date().toISOString(),
+    },
 ];
 
 export const fetchContacts = async () => {
@@ -239,15 +261,15 @@ export const fetchTransactionReport = async () => {
 
         const q = query(
             collection(db, "transactions"),
-            where("senderUid", "==", currentUser.uid),
+            where("userId", "==", currentUser.uid),
             orderBy("createdAt", "desc")
         );
 
         const querySnapshot = await getDocs(q);
 
         const transactions = [];
-        querySnapshot.forEach((docSnap) => {
 
+        querySnapshot.forEach((docSnap) => {
             const data = docSnap.data();
 
             let createdAtIso = new Date().toISOString();
@@ -262,7 +284,6 @@ export const fetchTransactionReport = async () => {
             );
 
             transactions.push({
-
                 // Firebase values
                 id: docSnap.id,
                 ...data,
@@ -272,22 +293,71 @@ export const fetchTransactionReport = async () => {
                 title: template?.title || data.type,
                 icon: template?.icon || "card-outline",
                 iconBg: template?.iconBg || "#2563EB",
-                isExpense: template?.isExpense ?? false,
 
+                // Determine expense automatically
+                isExpense:
+                    template?.isExpense ??
+                    (
+                        data.type === "withdrawal" ||
+                        data.type === "mobileRecharge" ||
+                        data.type === "waterBill" ||
+                        data.type === "internetBill" ||
+                        data.type === "electricBill" ||
+                        data.type === "grocery"
+                    ),
             });
-
         });
 
         return transactions;
 
     } catch (error) {
-
         console.log(
             "Transaction fetch error:",
             error
         );
 
         return [];
+    }
+};
+
+
+
+
+export const fetchCardBalances = async () => {
+    try {
+        const currentUser = auth.currentUser;
+
+        if (!currentUser) {
+            return {
+                visaBalance: 0,
+                masterBalance: 0,
+            };
+        }
+
+        const accountSnap = await getDoc(
+            doc(db, "accounts", currentUser.uid)
+        );
+
+        if (!accountSnap.exists()) {
+            return {
+                visaBalance: 0,
+                masterBalance: 0,
+            };
+        }
+
+        const data = accountSnap.data();
+
+        return {
+            visaBalance: Number(data.visa?.balance || 0),
+            masterBalance: Number(data.master?.balance || 0),
+        };
+    } catch (error) {
+        console.log(error);
+
+        return {
+            visaBalance: 0,
+            masterBalance: 0,
+        };
     }
 };
 
