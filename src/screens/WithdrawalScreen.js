@@ -4,7 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { db, auth } from '../config/firebase';
-import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  doc,
+  getDoc,
+  getDocs,
+  updateDoc
+} from 'firebase/firestore';
 
 // Import SVG using your transformer setup
 import WithdrawIllustrationSvg from '../../assets/images/withdrawIllustration.svg';
@@ -15,7 +23,7 @@ const amounts = ['₦5,000', '₦10,000', '₦20,000', '₦50,000', '₦100,000'
 
 const WithdrawalScreen = ({ navigation }) => {
   const [selectedAccount, setSelectedAccount] = useState(null);
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
   const [selectedAmount, setSelectedAmount] = useState('');
   const [customAmount, setCustomAmount] = useState('');
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -28,82 +36,220 @@ const WithdrawalScreen = ({ navigation }) => {
   useEffect(() => {
     const fetchAccounts = async () => {
       const currentUser = auth.currentUser;
-      if (!currentUser) return;
+
+      if (!currentUser) {
+        setLoadingAccounts(false);
+        return;
+      }
 
       try {
         setLoadingAccounts(true);
-        const cardTypes = ['visa', 'master'];
+
+        const accountRef = doc(
+          db,
+          "accounts",
+          currentUser.uid
+        );
+
+        const accountSnap = await getDoc(accountRef);
+
         const fetchedAccounts = [];
 
-        for (const type of cardTypes) {
-          const cardColRef = collection(db, 'accounts', currentUser.uid, type);
-          const querySnapshot = await getDocs(cardColRef);
-          
-          querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.cardNumber) {
-              fetchedAccounts.push({
-                id: `${type}-${docSnap.id}`,
-                cardType: type,
-                cardNumber: data.cardNumber,
-                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
-                fullName: data.fullName || '',
-                balance: data.balance || '10,000'
-              });
-            }
-          });
-        }
+        if (accountSnap.exists()) {
 
+          const accountData = accountSnap.data();
+
+          if (accountData.visa?.cardNumber) {
+            fetchedAccounts.push({
+              id: "visa",
+              cardType: "visa",
+              cardNumber: accountData.visa.cardNumber,
+              label: `VISA •••• ${accountData.visa.cardNumber.slice(-4)}`,
+              balance: accountData.visa.balance || 0,
+            });
+          }
+          if (accountData.master?.cardNumber) {
+            fetchedAccounts.push({
+              id: "master",
+              cardType: "master",
+              cardNumber: accountData.master.cardNumber,
+              label: `MASTER •••• ${accountData.master.cardNumber.slice(-4)}`,
+              balance: accountData.master.balance || 0,
+            });
+          }
+        }
         setAccountOptions(fetchedAccounts);
       } catch (error) {
-        console.error('Error fetching nested accounts:', error);
+        console.log("Error fetching accounts:", error);
       } finally {
         setLoadingAccounts(false);
       }
     };
 
     fetchAccounts();
+
   }, []);
 
-  const isFormValid = 
-    selectedAccount && 
-    phoneNumber.trim().length > 0 && 
+  const isFormValid =
+    selectedAccount &&
+    phoneNumber.trim().length > 0 &&
     ((selectedAmount.length > 0 && !isOtherSelected) || (isOtherSelected && customAmount.trim().length > 0));
 
-  const handleVerify = async () => {
-    if (!isFormValid || isSubmitting) return;
 
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      Alert.alert('Error', 'You must be logged in to withdraw.');
+    
+const handleVerify = async () => {
+  if (!isFormValid || isSubmitting) return;
+
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
+    Alert.alert("Error", "You must be logged in.");
+    return;
+  }
+  if (!accountNumber.trim()) {
+    Alert.alert("Error", "Enter receiver account number.");
+    return;
+  }
+  try {
+    setIsSubmitting(true);
+
+    const withdrawAmount = isOtherSelected
+      ? Number(customAmount)
+      : Number(selectedAmount.replace('₦', '').replace(',', ''));
+
+    // Sender account
+    const senderRef = doc(
+      db,
+      "accounts",
+      currentUser.uid
+    );
+
+    const senderSnap = await getDoc(senderRef);
+
+    if (!senderSnap.exists()) {
+      Alert.alert("Error", "Sender account not found.");
       return;
     }
 
-    try {
-      setIsSubmitting(true);
-      const finalAmountValue = isOtherSelected ? customAmount : selectedAmount.replace('₦', '');
+    const senderData = senderSnap.data();
 
-      await addDoc(collection(db, 'transactions'), {
-        userId: currentUser.uid,
-        type: 'Withdrawal',
-        company: selectedAccount.cardNumber,
-        amount: Number(finalAmountValue) || 0,
-        total: Number(finalAmountValue) || 0,
-        phoneNumber: phoneNumber,
-        status: 'successful',
-        createdAt: serverTimestamp(),
-      });
+    const senderCardType = selectedAccount.cardType;
 
-      Alert.alert('Success', 'Withdrawal completed successfully!');
-      navigation.goBack();
-      
-    } catch (error) {
-      console.error('Error saving transaction:', error);
-      Alert.alert('Error', 'Failed to process withdrawal. Please try again.');
-    } finally {
-      setIsSubmitting(false);
+    const senderBalance =
+      Number(senderData[senderCardType]?.balance || 0);
+
+
+    if (senderBalance < withdrawAmount) {
+      Alert.alert(
+        "Insufficient Balance",
+        "Not enough money."
+      );
+      return;
     }
-  };
+    // Find receiver account
+    const accountsSnapshot = await getDocs(
+      collection(db, "accounts")
+    );
+    let receiverId = null;
+    let receiverCardType = null;
+
+    accountsSnapshot.forEach((docSnap) => {
+
+      const data = docSnap.data();
+
+      if (
+        data.visa?.cardNumber === accountNumber
+      ) {
+        receiverId = docSnap.id;
+        receiverCardType = "visa";
+      }
+
+      if (
+        data.master?.cardNumber === accountNumber
+      ) {
+        receiverId = docSnap.id;
+        receiverCardType = "master";
+      }
+
+    });
+
+    if (!receiverId) {
+      Alert.alert(
+        "Error",
+        "Receiver account not found."
+      );
+      return;
+    }
+    // Same account protection
+    if (receiverId === currentUser.uid) {
+      Alert.alert(
+        "Error",
+        "Cannot transfer to same account."
+      );
+      return;
+    }
+    // Receiver update
+    const receiverRef = doc(
+      db,
+      "accounts",
+      receiverId
+    );
+
+    const receiverSnap = await getDoc(receiverRef);
+
+    const receiverData = receiverSnap.data();
+    const receiverBalance =
+      Number(receiverData[receiverCardType]?.balance || 0);
+
+    // Deduct sender
+    await updateDoc(senderRef, {
+
+      [`${senderCardType}.balance`]:
+        senderBalance - withdrawAmount
+
+    });
+
+    // Credit receiver
+    await updateDoc(receiverRef, {
+
+      [`${receiverCardType}.balance`]:
+        receiverBalance + withdrawAmount
+    });
+
+    // Save transaction
+    await addDoc(
+      collection(db, "transactions"),
+      {
+        userId: currentUser.uid,
+        type: "withdrawal",
+        fromCard: selectedAccount.cardNumber,
+        toAccount: accountNumber,
+        amount: withdrawAmount,
+        status: "successful",
+        createdAt: serverTimestamp(),
+      }
+    );
+    Alert.alert(
+      "Success",
+      "Transfer completed successfully."
+    );
+
+    navigation.goBack();
+
+  } catch (error) {
+
+    console.log(error);
+
+    Alert.alert(
+      "Error",
+      "Transfer failed."
+    );
+
+  } finally {
+    setIsSubmitting(false);
+
+  }
+};
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -116,13 +262,13 @@ const WithdrawalScreen = ({ navigation }) => {
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          
+
           <View style={styles.illustrationWrapper}>
             <WithdrawIllustrationSvg width={200} height={140} />
           </View>
 
-          <TouchableOpacity 
-            style={styles.dropdownSelector} 
+          <TouchableOpacity
+            style={styles.dropdownSelector}
             onPress={() => setIsModalVisible(true)}
           >
             <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText]}>
@@ -137,15 +283,15 @@ const WithdrawalScreen = ({ navigation }) => {
 
           <TextInput
             style={styles.input}
-            placeholder="Phone number"
+            placeholder="Account number"
             placeholderTextColor="#9CA3AF"
-            value={phoneNumber}
-            onChangeText={setPhoneNumber}
-            keyboardType="phone-pad"
+            value={accountNumber}
+            onChangeText={setAccountNumber}
+            keyboardType="numeric"
           />
 
           <Text style={styles.sectionLabel}>Choose amount</Text>
-          
+
           {isOtherSelected ? (
             <View style={styles.customInputContainer}>
               <TextInput
@@ -156,7 +302,7 @@ const WithdrawalScreen = ({ navigation }) => {
                 onChangeText={setCustomAmount}
                 keyboardType="numeric"
               />
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={() => {
                   setSelectedAmount('');
                   setCustomAmount('');
@@ -231,7 +377,7 @@ const WithdrawalScreen = ({ navigation }) => {
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              
+
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Choose account:</Text>
                 <TouchableOpacity onPress={() => setIsModalVisible(false)}>
