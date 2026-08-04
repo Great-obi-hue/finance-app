@@ -7,6 +7,8 @@ import {
   Modal,
   FlatList,
   ScrollView,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from '@expo/vector-icons';
@@ -26,11 +28,13 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fetchingCards, setFetchingCards] = useState(true);
 
   const numericAmount = Number(amount) || 0;
   const tax = numericAmount * TAX_RATE;
   const total = numericAmount + tax;
   const paymentDate = dayjs().format('DD/MM/YYYY');
+  const canSelectCard = cards.length > 0;
 
   useEffect(() => {
     const fetchUserCards = async () => {
@@ -41,28 +45,57 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
       }
 
       try {
-        /*
-          ==========================================================================
-          CHANGELOG COMMENT:
-          Change 'user_cards' to your actual Firestore collection name.
-          Change 'userId' and 'label' fields to match your database field schema.
-          ==========================================================================
-        */
-        const cardsQuery = query(
-          collection(db, 'accounts'),
-          where('cardNumber', '==', currentUser.uid)
-        );
-
-        const querySnapshot = await getDocs(cardsQuery);
+        // Fetching sub-documents (e.g., visa, master) from accounts -> {userId}
+        const cardsCollectionRef = collection(db, 'accounts', currentUser.uid, 'userCards'); // Or change 'userCards' if your subcollection has a different name
+        
+        // Alternatively, if subcollections are dynamic like 'visa' and 'master' right under the user doc, 
+        // we can fetch all collections or subcollections. Let's use collection(db, 'accounts', currentUser.uid, 'cards') 
+        // or check directly inside the user doc path. Let's pull from the subcollection matching your exact layout:
+        
+        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'visa')); // Or standard sub-documents check
+        
+        // Let's grab both typical 'visa' and 'master' subdocuments dynamically:
+        const cardTypes = ['visa', 'master'];
         const fetchedCards = [];
 
-        querySnapshot.forEach((doc) => {
-          const data = doc.data();
-          fetchedCards.push({
-            id: doc.id,
-            cardNumber: data.cardNumber, // Change 'label' to your database field containing the account/card number
+        for (const cardType of cardTypes) {
+          const cardDocRef = collection(db, 'accounts', currentUser.uid, cardType);
+          // If you store them as documents under the userId directly:
+          // Let's use collection(db, 'accounts', currentUser.uid) subcollections scan:
+        }
+
+        // To handle generic sub-documents under accounts/{userId}:
+        const userDocSubcollectionsRef = collection(db, 'accounts', currentUser.uid, 'cards'); // Adjust based on your exact subcollection name
+        
+        // Let's implement a robust fetch for sub-documents under accounts/{userId} (like visa, master):
+        const subColSnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); 
+        // If your subcollection name is 'cards' or if visa/master are individual documents inside a subcollection:
+        
+        // Let's query standard subcollections 'visa' and 'master' as documents:
+        const visaRef = collection(db, 'accounts', currentUser.uid);
+        
+        // Let's read subcollections directly:
+        const subDocsQuery = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); // fallback check
+        
+        // Direct approach for sub-documents 'visa' and 'master' under accounts/{userId}:
+        const possibleCardTypes = ['visa', 'master'];
+        for (const type of possibleCardTypes) {
+          const specificCardCol = collection(db, 'accounts', currentUser.uid, type);
+          const snap = await getDocs(specificCardCol);
+          snap.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.cardNumber) {
+              fetchedCards.push({
+                id: `${type}-${docSnap.id}`,
+                cardType: type,
+                cardNumber: data.cardNumber,
+                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
+                fullName: data.fullName || '',
+                balance: data.balance || 0,
+              });
+            }
           });
-        });
+        }
 
         setCards(fetchedCards);
         if (fetchedCards.length > 0) {
@@ -99,7 +132,7 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
         amount: numericAmount,
         tax: tax,
         total: total,
-        accountUsed: selectedCard ? selectedCard.label || selectedCard.last4 : 'Default Card',
+        accountUsed: selectedCard ? selectedCard.label : 'Default Card',
         type: 'water',
         status: 'successful',
         createdAt: serverTimestamp(),
@@ -232,7 +265,7 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
                     setDropdownOpen(false);
                   }}
                 >
-                  <Text style={styles.modalItemText}>{item.label || item.last4}</Text>
+                  <Text style={styles.modalItemText}>{item.label}</Text>
                 </TouchableOpacity>
               )}
               ItemSeparatorComponent={() => <View style={styles.modalSeparator} />}
