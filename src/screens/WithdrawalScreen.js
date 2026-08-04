@@ -39,7 +39,7 @@ const WithdrawalScreen = ({ navigation }) => {
         // Currently fetches from: users/{userId}/cards
         // Field extracted: cardNumber (or falls back to account/number/etc.)
         // ==========================================
-        const querySnapshot = await getDocs(collection(db, 'users', currentUser.uid, 'cards'));
+        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cardNumber'));
         const accounts = querySnapshot.docs.map(doc => {
           const data = doc.data();
           return {
@@ -89,10 +89,7 @@ const WithdrawalScreen = ({ navigation }) => {
         status: 'successful',
         createdAt: serverTimestamp(),
       });
-
-      Alert.alert('Success', 'Withdrawal successful!', [
-        { text: 'OK', onPress: () => navigation.goBack() }
-      ]);
+      
     } catch (error) {
       console.error('Error saving transaction:', error);
       Alert.alert('Error', 'Failed to process withdrawal. Please try again.');

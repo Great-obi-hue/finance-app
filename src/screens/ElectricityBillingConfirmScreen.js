@@ -62,8 +62,8 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
           ==========================================================================
         */
         const cardsQuery = query(
-          collection(db, 'user_cards'),
-          where('userId', '==', currentUser.uid)
+          collection(db, 'accounts'),
+          where('cardNumber', '==', currentUser.uid)
         );
 
         const querySnapshot = await getDocs(cardsQuery);
@@ -73,7 +73,7 @@ export default function ElectricityBillingConfirmScreen({ route, navigation }) {
           const data = doc.data();
           fetchedCards.push({
             id: doc.id,
-            label: data.label || data.cardNumber || 'Card', // Database field containing the account/card number
+            cardNumber: data.label || data.cardNumber || 'Card', // Database field containing the account/card number
           });
         });
 

@@ -33,33 +33,63 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   const paymentDate = dayjs().format('DD/MM/YYYY');
 
   useEffect(() => {
-    const fetchCards = async () => {
+    const fetchUserCards = async () => {
       const currentUser = auth.currentUser;
-      if (!currentUser) return;
+      if (!currentUser) {
+        setFetchingCards(false);
+        return;
+      }
 
       try {
-        const querySnapshot = await getDocs(collection(db, 'users', currentUser.uid, 'cards'));
+        /*
+          ==========================================================================
+          CHANGELOG COMMENT:
+          Change 'user_cards' to your actual Firestore collection name.
+          Change 'userId' and 'label' fields to match your database field schema.
+          ==========================================================================
+        */
+        const cardsQuery = query(
+          collection(db, 'accounts'),
+          where('cardNumber', '==', currentUser.uid)
+        );
+
+        const querySnapshot = await getDocs(cardsQuery);
         const fetchedCards = [];
+
         querySnapshot.forEach((doc) => {
-          fetchedCards.push({ id: doc.id, ...doc.data() });
+          const data = doc.data();
+          fetchedCards.push({
+            id: doc.id,
+            cardNumber: data.cardNumber, // Change 'label' to your database field containing the account/card number
+          });
         });
 
+        setCards(fetchedCards);
         if (fetchedCards.length > 0) {
-          setCards(fetchedCards);
           setSelectedCard(fetchedCards[0]);
         }
       } catch (error) {
-        console.error('Error fetching saved cards:', error);
+        console.error('Error fetching cards:', error);
+        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
+      } finally {
+        setFetchingCards(false);
       }
     };
 
-    fetchCards();
+    fetchUserCards();
   }, []);
 
   const handlePay = async () => {
     const currentUser = auth.currentUser;
-    if (!currentUser) return;
+    if (!currentUser) {
+      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      return;
+    }
 
+    if (!selectedCard) {
+      Alert.alert('Error', 'Please select a payment card or account.');
+      return;
+    }
     setLoading(true);
     try {
       await addDoc(collection(db, 'transactions'), {
@@ -142,20 +172,28 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
         {/* Card number dropdown */}
         <TouchableOpacity
           style={styles.dropdown}
-          activeOpacity={0.7}
-          onPress={() => setDropdownOpen(true)}
+          activeOpacity={canSelectCard ? 0.7 : 1}
+          onPress={() => {
+            if (canSelectCard) {
+              setDropdownOpen(true);
+            }
+          }}
         >
-          <Text style={styles.dropdownText}>
-            {selectedCard ? selectedCard.label || selectedCard.last4 : 'Select payment card'}
-          </Text>
-          <Feather name="chevron-down" size={20} color="#9A9AA5" />
+          {fetchingCards ? (
+            <ActivityIndicator size="small" color="#1A1A2E" />
+          ) : (
+            <Text style={styles.dropdownText}>
+              {selectedCard ? selectedCard.label : 'No cards available'}
+            </Text>
+          )}
+          {canSelectCard && <Feather name="chevron-down" size={20} color="#9A9AA5" />}
         </TouchableOpacity>
 
         {/* Pay the bill button */}
-        <TouchableOpacity 
-          activeOpacity={0.85} 
+        <TouchableOpacity
+          activeOpacity={0.85}
           onPress={handlePay}
-          disabled={loading}
+          disabled={loading || fetchingCards || !selectedCard}
         >
           <LinearGradient
             colors={theme.gradientColors}
