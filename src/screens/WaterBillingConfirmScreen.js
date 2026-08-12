@@ -37,79 +37,74 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   const canSelectCard = cards.length > 0;
 
   useEffect(() => {
-    const fetchUserCards = async () => {
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
-        setFetchingCards(false);
-        return;
+   const fetchUserCards = async () => {
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
+    setFetchingCards(false);
+    return;
+  }
+
+  try {
+    const fetchedCards = [];
+
+    // accounts/{uid}/visa
+    const visaSnapshot = await getDocs(
+      collection(db, "accounts", currentUser.uid, "visa")
+    );
+
+    visaSnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+
+      if (data.cardNumber) {
+        fetchedCards.push({
+          id: `visa-${docSnap.id}`,
+          cardType: "visa",
+          cardNumber: data.cardNumber,
+          label: `VISA •••• ${data.cardNumber.slice(-4)}`,
+          fullName: data.fullName || "",
+          balance: data.balance || 0,
+        });
       }
+    });
 
-      try {
-        // Fetching sub-documents (e.g., visa, master) from accounts -> {userId}
-        const cardsCollectionRef = collection(db, 'accounts', currentUser.uid, 'userCards'); // Or change 'userCards' if your subcollection has a different name
-        
-        // Alternatively, if subcollections are dynamic like 'visa' and 'master' right under the user doc, 
-        // we can fetch all collections or subcollections. Let's use collection(db, 'accounts', currentUser.uid, 'cards') 
-        // or check directly inside the user doc path. Let's pull from the subcollection matching your exact layout:
-        
-        const querySnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'visa')); // Or standard sub-documents check
-        
-        // Let's grab both typical 'visa' and 'master' subdocuments dynamically:
-        const cardTypes = ['visa', 'master'];
-        const fetchedCards = [];
 
-        for (const cardType of cardTypes) {
-          const cardDocRef = collection(db, 'accounts', currentUser.uid, cardType);
-          // If you store them as documents under the userId directly:
-          // Let's use collection(db, 'accounts', currentUser.uid) subcollections scan:
-        }
+    // accounts/{uid}/master
+    const masterSnapshot = await getDocs(
+      collection(db, "accounts", currentUser.uid, "master")
+    );
 
-        // To handle generic sub-documents under accounts/{userId}:
-        const userDocSubcollectionsRef = collection(db, 'accounts', currentUser.uid, 'cards'); // Adjust based on your exact subcollection name
-        
-        // Let's implement a robust fetch for sub-documents under accounts/{userId} (like visa, master):
-        const subColSnapshot = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); 
-        // If your subcollection name is 'cards' or if visa/master are individual documents inside a subcollection:
-        
-        // Let's query standard subcollections 'visa' and 'master' as documents:
-        const visaRef = collection(db, 'accounts', currentUser.uid);
-        
-        // Let's read subcollections directly:
-        const subDocsQuery = await getDocs(collection(db, 'accounts', currentUser.uid, 'cards')); // fallback check
-        
-        // Direct approach for sub-documents 'visa' and 'master' under accounts/{userId}:
-        const possibleCardTypes = ['visa', 'master'];
-        for (const type of possibleCardTypes) {
-          const specificCardCol = collection(db, 'accounts', currentUser.uid, type);
-          const snap = await getDocs(specificCardCol);
-          snap.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.cardNumber) {
-              fetchedCards.push({
-                id: `${type}-${docSnap.id}`,
-                cardType: type,
-                cardNumber: data.cardNumber,
-                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
-                fullName: data.fullName || '',
-                balance: data.balance || 0,
-              });
-            }
-          });
-        }
+    masterSnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
 
-        setCards(fetchedCards);
-        if (fetchedCards.length > 0) {
-          setSelectedCard(fetchedCards[0]);
-        }
-      } catch (error) {
-        console.error('Error fetching cards:', error);
-        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
-      } finally {
-        setFetchingCards(false);
+      if (data.cardNumber) {
+        fetchedCards.push({
+          id: `master-${docSnap.id}`,
+          cardType: "master",
+          cardNumber: data.cardNumber,
+          label: `MASTERCARD •••• ${data.cardNumber.slice(-4)}`,
+          fullName: data.fullName || "",
+          balance: data.balance || 0,
+        });
       }
-    };
+    });
 
-    fetchUserCards();
+
+    setCards(fetchedCards);
+
+    if (fetchedCards.length > 0) {
+      setSelectedCard(fetchedCards[0]);
+    }
+
+  } catch (error) {
+    console.error("Error fetching cards:", error);
+    Alert.alert("Error", "Failed to load your payment cards/accounts.");
+  } finally {
+    setFetchingCards(false);
+  }
+};
+
+fetchUserCards();
   }, []);
 
   const handlePay = async () => {
