@@ -15,11 +15,16 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
-
-// Firebase imports
 import { auth, db } from '../config/firebase';
-import { collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore';
-
+import {
+  collection,
+  addDoc,
+  getDocs,
+  serverTimestamp,
+  doc,
+  getDoc,
+  updateDoc
+} from 'firebase/firestore';
 const TAX_RATE = 0.1; // 10%
 
 export default function InternetBillingConfirmScreen({ route, navigation }) {
@@ -42,111 +47,205 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
   useEffect(() => {
     const fetchUserCards = async () => {
       const currentUser = auth.currentUser;
+
       if (!currentUser) {
         setFetchingCards(false);
         return;
       }
 
       try {
-        const cardTypes = ['visa', 'master'];
         const fetchedCards = [];
 
-        for (const type of cardTypes) {
-          const cardColRef = collection(db, 'accounts', currentUser.uid, type);
-          const querySnapshot = await getDocs(cardColRef);
-          
-          querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.cardNumber) {
-              fetchedCards.push({
-                id: `${type}-${docSnap.id}`,
-                cardType: type,
-                cardNumber: data.cardNumber,
-                label: `${type.toUpperCase()} - **** ${data.cardNumber.slice(-4)}`,
-                fullName: data.fullName || '',
-                balance: data.balance || 0,
-              });
-            }
-          });
+        const accountRef = doc(
+          db,
+          "accounts",
+          currentUser.uid
+        );
+
+        const accountSnap = await getDoc(accountRef);
+
+        if (accountSnap.exists()) {
+
+          const accountData = accountSnap.data();
+
+
+          // VISA CARD
+          if (accountData.visa?.cardNumber) {
+
+            fetchedCards.push({
+              id: "visa",
+              cardType: "visa",
+              cardNumber: accountData.visa.cardNumber,
+              label: `VISA •••• ${accountData.visa.cardNumber.slice(-4)}`,
+              balance: Number(accountData.visa.balance || 0),
+            });
+
+          }
+
+
+          // MASTER CARD
+          if (accountData.master?.cardNumber) {
+
+            fetchedCards.push({
+              id: "master",
+              cardType: "master",
+              cardNumber: accountData.master.cardNumber,
+              label: `MASTER •••• ${accountData.master.cardNumber.slice(-4)}`,
+              balance: Number(accountData.master.balance || 0),
+            });
+
+          }
+
         }
 
+
+        console.log("CARDS FROM FIREBASE:", fetchedCards);
+
+
         setCards(fetchedCards);
+
+
         if (fetchedCards.length > 0) {
           setSelectedCard(fetchedCards[0]);
         }
       } catch (error) {
-        console.error('Error fetching cards:', error);
-        Alert.alert('Error', 'Failed to load your payment cards/accounts.');
+
+        console.error(
+          "Error fetching cards:",
+          error
+        );
+
+        Alert.alert(
+          "Error",
+          "Failed to load your payment cards/accounts."
+        );
+
       } finally {
+
         setFetchingCards(false);
+
       }
     };
-
     fetchUserCards();
   }, []);
 
+
+
+
   const handlePay = async () => {
     const currentUser = auth.currentUser;
+
     if (!currentUser) {
-      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      Alert.alert('Error', 'No authenticated user found.');
       return;
     }
 
     if (!selectedCard) {
-      Alert.alert('Error', 'Please select a payment card or account.');
+      Alert.alert('Error', 'Please select a payment card.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const transactionData = {
-        userId: currentUser.uid,
-        network,
-        phoneNumber,
-        amount: Number(amount),
-        tax,
-        total,
-        accountUsed: selectedCard.label,
-        type: 'internet',
-        status: 'successful',
-        createdAt: serverTimestamp(),
-      };
 
-      await addDoc(collection(db, 'transactions'), transactionData);
-      setLoading(false);
+      // Get account document
+      const accountRef = doc(
+        db,
+        "accounts",
+        currentUser.uid
+      );
 
-      navigation.navigate('InternetBillingSuccessful', {
-        network,
-        phoneNumber,
-        amount,
-        tax,
-        total,
+      const accountSnap = await getDoc(accountRef);
+
+
+      if (!accountSnap.exists()) {
+        Alert.alert(
+          "Error",
+          "Account not found."
+        );
+        setLoading(false);
+        return;
+      }
+      const accountData = accountSnap.data();
+
+
+      // selected card type = visa/master
+      const cardType = selectedCard.cardType;
+
+      const currentBalance =
+        Number(accountData[cardType]?.balance || 0);
+
+      const paymentAmount = Number(total);
+
+      // Check balance
+      if (currentBalance < paymentAmount) {
+
+        Alert.alert(
+          "Insufficient Balance",
+          "Your card does not have enough money."
+        );
+
+        setLoading(false);
+        return;
+      }
+
+      // Deduct money
+      await updateDoc(accountRef, {
+
+        [`${cardType}.balance`]:
+          currentBalance - paymentAmount
+
       });
-    } catch (error) {
-      setLoading(false);
 
-      try {
-        await addDoc(collection(db, 'transactions'), {
+      // Save transaction
+      await addDoc(
+        collection(db, "transactions"),
+        {
           userId: currentUser.uid,
           network,
           phoneNumber,
           amount: Number(amount),
           tax,
           total,
-          accountUsed: selectedCard ? selectedCard.label : 'N/A',
-          status: 'failed',
+          cardNumber: selectedCard.cardNumber,
+          cardType: selectedCard.cardType,
+          accountUsed:
+            selectedCard.label,
+          type: "internetBill",
+          status: "successful",
           createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        console.error(err);
-      }
+        }
+      );
 
-      Alert.alert('Payment Failed', error.message || 'An error occurred while processing your payment.');
+      setLoading(false);
+
+      navigation.navigate(
+        "InternetBillingSuccessful",
+        {
+          network,
+          phoneNumber,
+          amount,
+          tax,
+          total,
+        }
+      );
+    } catch (error) {
+
+      console.log(
+        "Internet payment error:",
+        error
+      );
+      setLoading(false);
+
+      Alert.alert(
+        "Payment Failed",
+        error.message
+      );
     }
   };
 
-  const canSelectCard = cards.length > 1;
+  const canSelectCard = cards.length > 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -199,12 +298,8 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
         {/* Account / Card dropdown */}
         <TouchableOpacity
           style={styles.dropdown}
-          activeOpacity={canSelectCard ? 0.7 : 1}
-          onPress={() => {
-            if (canSelectCard) {
-              setDropdownOpen(true);
-            }
-          }}
+          activeOpacity={0.7}
+          onPress={() => setDropdownOpen(true)}
         >
           {fetchingCards ? (
             <ActivityIndicator size="small" color="#1A1A2E" />
@@ -238,7 +333,7 @@ export default function InternetBillingConfirmScreen({ route, navigation }) {
       </ScrollView>
 
       {/* Card selection modal */}
-      {canSelectCard && (
+      {cards.length > 0 && (
         <Modal
           visible={dropdownOpen}
           transparent

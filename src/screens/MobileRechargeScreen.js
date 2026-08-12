@@ -7,8 +7,16 @@ import { useTheme } from '../components/ThemeContext';
 
 // Firebase / Firestore imports
 import { auth, db } from '../config/firebase';
-import { collection, getDocs, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
-
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  addDoc,
+  serverTimestamp,
+  doc,
+  getDoc
+} from 'firebase/firestore';
 const MobileRechargeScreen = ({ navigation }) => {
   const { theme } = useTheme();
 
@@ -21,7 +29,7 @@ const MobileRechargeScreen = ({ navigation }) => {
   const [selectedAccount, setSelectedAccount] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [amount, setAmount] = useState('');
-  
+
   const [isAccountModalVisible, setIsAccountModalVisible] = useState(false);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [isFindModalVisible, setIsFindModalVisible] = useState(false);
@@ -32,7 +40,9 @@ const MobileRechargeScreen = ({ navigation }) => {
 
   // Fetch card numbers (Visa, Master, and general accounts) filtered by the authenticated user
   useEffect(() => {
+
     const fetchDatabaseData = async () => {
+
       const currentUser = auth.currentUser;
 
       if (!currentUser) {
@@ -42,70 +52,111 @@ const MobileRechargeScreen = ({ navigation }) => {
       }
 
       try {
-        let cardList = [];
 
-        // 1. Check main 'accounts' collection for card/account numbers
-        const accountsQuery = query(
-          collection(db, 'accounts'),
-          where('userId', '==', currentUser.uid)
+        const cardList = [];
+
+        const accountRef = doc(
+          db,
+          "accounts",
+          currentUser.uid
         );
-        const accountsSnapshot = await getDocs(accountsQuery);
-        
-        accountsSnapshot.forEach(doc => {
-          const data = doc.data();
-          const cardNum = data.cardNumber || data.number || data.accountNumber;
-          if (cardNum && !cardList.includes(cardNum)) {
-            cardList.push(cardNum);
-          }
-        });
 
-        // 2. Check specific card subcollections (e.g., visa, master) for card numbers
-        const cardTypes = ['visa', 'master', 'mastercard'];
-        for (const type of cardTypes) {
-          try {
-            const cardQuery = query(
-              collection(db, 'accounts', currentUser.uid, type)
-            );
-            const cardSnapshot = await getDocs(cardQuery);
-            cardSnapshot.forEach(doc => {
-              const data = doc.data();
-              const cardNum = data.cardNumber || data.number || data.accountNumber;
-              if (cardNum && !cardList.includes(cardNum)) {
-                cardList.push(cardNum);
-              }
+        const accountSnap = await getDoc(accountRef);
+
+
+        if (accountSnap.exists()) {
+
+          const accountData = accountSnap.data();
+
+
+          if (accountData.visa?.cardNumber) {
+
+            cardList.push({
+              id: "visa",
+              type: "visa",
+              cardNumber: accountData.visa.cardNumber,
+              balance: accountData.visa.balance
             });
-          } catch (subError) {
-            // Subcollection might not exist, proceed safely
+
           }
+
+
+          if (accountData.master?.cardNumber) {
+
+            cardList.push({
+              id: "master",
+              type: "master",
+              cardNumber: accountData.master.cardNumber,
+              balance: accountData.master.balance
+            });
+
+          }
+
         }
 
+
         setAccountOptions(cardList);
+
+
       } catch (error) {
-        console.error("Error fetching card numbers:", error);
+
+        console.log(
+          "Error fetching cards:",
+          error
+        );
+
       } finally {
+
         setLoadingAccounts(false);
+
       }
 
+
+
       try {
-        // Fetch user-specific beneficiaries
+
         const beneficiariesQuery = query(
-          collection(db, 'beneficiaries'),
-          where('userId', '==', currentUser.uid)
+          collection(db, "beneficiaries"),
+          where(
+            "userId",
+            "==",
+            currentUser.uid
+          )
         );
-        const beneficiariesSnapshot = await getDocs(beneficiariesQuery);
-        const beneficiariesList = beneficiariesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setBeneficiaries(beneficiariesList);
+        const beneficiariesSnapshot =
+          await getDocs(beneficiariesQuery);
+
+        const list =
+          beneficiariesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+
+        setBeneficiaries(list);
+
+
       } catch (error) {
-        console.error("Error fetching beneficiaries:", error);
+
+        console.log(
+          "Error fetching beneficiaries:",
+          error
+        );
+
       } finally {
+
         setLoadingBeneficiaries(false);
+
       }
     };
 
     fetchDatabaseData();
+
   }, []);
 
-  const isFormValid = selectedAccount.trim().length > 0 && phoneNumber.trim().length > 0 && amount.trim().length > 0;
+  const isFormValid =
+    selectedAccount &&
+    phoneNumber.trim().length > 0 &&
+    amount.trim().length > 0;
 
   const handleAddBeneficiary = async () => {
     if (newName.trim()) {
@@ -121,7 +172,7 @@ const MobileRechargeScreen = ({ navigation }) => {
         };
 
         const docRef = await addDoc(collection(db, 'beneficiaries'), beneficiaryDoc);
-        
+
         const newEntry = {
           id: docRef.id,
           name: newName.trim(),
@@ -151,7 +202,8 @@ const MobileRechargeScreen = ({ navigation }) => {
 
     const transactionData = {
       userId: currentUser.uid,
-      cardNumber: selectedAccount, // Selected card number for payment
+      cardNumber: selectedAccount.cardNumber,
+      cardType: selectedAccount.type,
       phoneNumber: phoneNumber,
       amount: Number(amount) || amount,
       type: 'mobileRecharge',
@@ -162,11 +214,11 @@ const MobileRechargeScreen = ({ navigation }) => {
     try {
       await addDoc(collection(db, 'transactions'), transactionData);
 
-      navigation.navigate('MobileConfirm', { 
-        account: selectedAccount, 
-        recipient: phoneNumber, 
-        initialAmount: amount,
-        beneficiaryName: transactionData.beneficiaryName 
+      navigation.navigate('MobileConfirm', {
+        transactionId: docRef.id,
+        account: selectedAccount,
+        recipient: phoneNumber,
+        initialAmount: amount
       });
     } catch (error) {
       Alert.alert("Error", "Failed to save transaction record.");
@@ -180,7 +232,7 @@ const MobileRechargeScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        
+
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
@@ -190,14 +242,16 @@ const MobileRechargeScreen = ({ navigation }) => {
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          
+
           {/* Card/Account Dropdown Trigger */}
-          <TouchableOpacity 
-            style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]} 
+          <TouchableOpacity
+            style={[styles.dropdownSelector, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={() => setIsAccountModalVisible(true)}
           >
             <Text style={[styles.dropdownText, !selectedAccount && styles.placeholderText, { color: selectedAccount ? theme.text : '#9CA3AF' }]}>
-              {selectedAccount ? selectedAccount : 'Choose account / card'}
+              {selectedAccount
+                ? selectedAccount.cardNumber
+                : 'Choose account / card'}
             </Text>
             <Ionicons name="chevron-down" size={20} color="#9CA3AF" />
           </TouchableOpacity>
@@ -212,7 +266,7 @@ const MobileRechargeScreen = ({ navigation }) => {
 
           <View style={styles.directoryRow}>
             {/* Add Button Card */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.directoryAddCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               onPress={() => setIsAddModalVisible(true)}
             >
@@ -339,19 +393,19 @@ const MobileRechargeScreen = ({ navigation }) => {
                   No cards found.
                 </Text>
               ) : (
-                accountOptions.map((cardNum, index) => {
-                  const isSelected = selectedAccount === cardNum;
+                accountOptions.map((card, index) => {
+                  const isSelected = selectedAccount?.id === card.id;
                   return (
                     <TouchableOpacity
                       key={index}
                       style={styles.modalItem}
                       onPress={() => {
-                        setSelectedAccount(cardNum);
+                        setSelectedAccount(card);
                         setIsAccountModalVisible(false);
                       }}
                     >
                       <Text style={[styles.modalItemText, { color: theme.text }, isSelected && styles.modalItemTextSelected]}>
-                        {cardNum}
+                        {card.type.toUpperCase()} •••• {card.cardNumber.slice(-4)}
                       </Text>
                       {isSelected && <Ionicons name="checkmark" size={18} color="#4c669f" />}
                     </TouchableOpacity>
@@ -447,49 +501,286 @@ const MobileRechargeScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 70, paddingBottom: 30 },
-  backButton: { marginRight: 10 },
-  headerTitle: { fontSize: 18, fontWeight: '600' },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 40 },
-  dropdownSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 20 },
-  dropdownText: { fontSize: 14 },
-  placeholderText: { color: '#9CA3AF' },
-  directoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionLabel: { fontSize: 13, marginBottom: 8, fontWeight: '500' },
-  findBeneficiaryText: { fontSize: 13, color: '#4c669f', fontWeight: '600' },
-  directoryRow: { flexDirection: 'row', marginBottom: 20 },
-  directoryAddCard: { width: '31%', height: 90, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: '3.5%' },
-  plusIconContainer: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
-  directoryCardWrapper: { width: '31%', height: 90, borderRadius: 16, borderWidth: 1, marginRight: '3.5%', overflow: 'hidden' },
-  directoryCardInactive: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  directoryCardActive: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  initialsAvatar: { width: 40, height: 40, borderRadius: 20, marginBottom: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.2)' },
-  initialsTextActive: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  initialsTextInactive: { fontSize: 16, fontWeight: '700' },
-  avatarName: { fontSize: 12, fontWeight: '600' },
-  avatarNameActive: { color: '#FFFFFF' },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 14, marginBottom: 20 },
-  buttonWrapper: { width: '100%', borderRadius: 12, overflow: 'hidden', marginTop: 10 },
-  confirmButton: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  confirmButtonDisabled: { backgroundColor: '#F3F4F6' },
-  confirmTextActive: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  confirmTextDisabled: { color: '#9CA3AF', fontSize: 16, fontWeight: '600' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
-  modalContent: { width: '100%', borderRadius: 20, paddingVertical: 20, paddingHorizontal: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 8, maxHeight: '70%' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  modalTitle: { fontSize: 16, fontWeight: '700' },
-  modalItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
-  modalItemText: { fontSize: 15, fontWeight: '500' },
-  modalItemTextSelected: { color: '#4c669f', fontWeight: '700' },
-  modalAddButtonWrapper: { borderRadius: 12, overflow: 'hidden', marginTop: 10 },
-  modalAddButton: { paddingVertical: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  modalAddButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  beneficiaryListScroll: { maxHeight: 250 },
-  findModalItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 0.5 },
-  findModalAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 12, alignItems: 'center', justifyContent: 'center' },
-  findModalName: { fontSize: 15, fontWeight: '500' },
-});
+  safeArea: {
+    flex: 1,
+  },
 
+  container: {
+    flex: 1,
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 70,
+    paddingBottom: 30,
+  },
+
+  backButton: {
+    marginRight: 10,
+  },
+
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 40,
+  },
+
+  dropdownSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 20,
+  },
+
+  dropdownText: {
+    fontSize: 14,
+  },
+
+  placeholderText: {
+    color: '#9CA3AF',
+  },
+
+  directoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  sectionLabel: {
+    fontSize: 13,
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+
+  findBeneficiaryText: {
+    fontSize: 13,
+    color: '#4c669f',
+    fontWeight: '600',
+  },
+
+  directoryRow: {
+    flexDirection: 'row',
+    marginBottom: 20,
+  },
+
+  directoryAddCard: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: '3.5%',
+  },
+
+  plusIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  directoryCardWrapper: {
+    width: '31%',
+    height: 90,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginRight: '3.5%',
+    overflow: 'hidden',
+  },
+
+  directoryCardInactive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+
+  directoryCardActive: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+
+  initialsAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginBottom: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+
+  initialsTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  initialsTextInactive: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  avatarName: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  avatarNameActive: {
+    color: '#FFFFFF',
+  },
+
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 14,
+    marginBottom: 20,
+  },
+
+  buttonWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+
+  confirmButton: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+
+  confirmButtonDisabled: {
+    backgroundColor: '#F3F4F6',
+  },
+
+  confirmTextActive: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  confirmTextDisabled: {
+    color: '#9CA3AF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+
+  modalContent: {
+    width: '100%',
+    borderRadius: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 24,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    maxHeight: '70%',
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+
+  modalItemText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  modalItemTextSelected: {
+    color: '#4c669f',
+    fontWeight: '700',
+  },
+
+  modalAddButtonWrapper: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+
+  modalAddButton: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+
+  modalAddButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  beneficiaryListScroll: {
+    maxHeight: 250,
+  },
+
+  findModalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 0.5,
+  },
+
+  findModalAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  findModalName: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+});
 export default MobileRechargeScreen;

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { fetchTransactionReport } from '../services/financeService';
+import { fetchTransactionReport, fetchCardBalances } from '../services/financeService';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from "@react-navigation/native";
 
@@ -83,15 +83,43 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
 
     useEffect(() => {
         async function loadReport() {
-            setLoading(true);
-            const data = await fetchTransactionReport();
-            const validData = data || [];
-            setRawTransactions(validData);
-            setSections(groupTransactionsByDate(validData));
-            setLoading(false);
+            try {
+                console.log("LOAD REPORT STARTED");
+
+                setLoading(true);
+
+                const data = await fetchTransactionReport();
+
+                console.log("REPORT DATA:", data);
+
+                const balances = await fetchCardBalances();
+
+                console.log("BALANCES:", balances);
+
+                setVisaBalance(balances.visaBalance);
+                setMasterBalance(balances.masterBalance);
+
+                const validData = data || [];
+
+                setRawTransactions(validData);
+                setSections(groupTransactionsByDate(validData));
+
+            } catch (error) {
+                console.log("LOAD REPORT ERROR:", error);
+            } finally {
+                setLoading(false);
+            }
         }
-        loadReport();
-    }, []);
+
+        const unsubscribe = navigation.addListener("focus", loadReport);
+
+        return unsubscribe;
+
+    }, [navigation]);
+
+
+    const [visaBalance, setVisaBalance] = useState(0);
+    const [masterBalance, setMasterBalance] = useState(0);
 
     // DYNAMIC COMPUTATIONS BASED ON FETCHED TRANSACTIONS DATA
     const analyticsData = useMemo(() => {
@@ -320,7 +348,7 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                         </View>
                     </View>
 
-                    {/* Dynamic Budget Status Cards */}
+                    {/* Card Balances */}
                     <View>
                         <LinearGradient
                             colors={['#4c669f', '#2563EB']}
@@ -329,19 +357,29 @@ export default function TransactionReportScreen({ onBack, onNavigateHome }) {
                             style={styles.budgetCardIn}
                         >
                             <View>
-                                <Text style={styles.budgetTitleIn}>In Budget</Text>
-                                <Text style={styles.budgetSubtitleIn}>Shopping</Text>
+                                <Text style={styles.budgetTitleIn}>Visa Card</Text>
+                                <Text style={styles.budgetSubtitleIn}>Current Balance</Text>
                             </View>
-                            <Text style={styles.budgetAmountIn}>Coming Soon ...</Text>
+
+                            <Text style={styles.budgetAmountIn}>
+                                ₦{visaBalance.toLocaleString("en-US", {
+                                    minimumFractionDigits: 2,
+                                })}
+                            </Text>
                         </LinearGradient>
                     </View>
 
                     <View style={styles.budgetCardOut}>
                         <View>
-                            <Text style={styles.budgetTitleOut}>Out of Budget</Text>
-                            <Text style={styles.budgetSubtitleOut}>Subscriptions</Text>
+                            <Text style={styles.budgetTitleOut}>MasterCard</Text>
+                            <Text style={styles.budgetSubtitleOut}>Current Balance</Text>
                         </View>
-                        <Text style={styles.budgetAmountOut}>Coming Soon ...</Text>
+
+                        <Text style={styles.budgetAmountOut}>
+                            ₦{masterBalance.toLocaleString("en-US", {
+                                minimumFractionDigits: 2,
+                            })}
+                        </Text>
                     </View>
                 </ScrollView>
             )}
@@ -473,7 +511,7 @@ const styles = StyleSheet.create({
     },
     moneyOutCard: {
         width: '48%',
-        backgroundColor: '#4c4ef0',
+        backgroundColor: '#5C75F0',
         borderRadius: 16,
         padding: 16,
     },

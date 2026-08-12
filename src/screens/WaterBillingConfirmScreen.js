@@ -16,7 +16,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import dayjs from 'dayjs';
 import { useTheme } from '../components/ThemeContext';
 import { db, auth } from '../config/firebase';
-import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  getDocs,
+  getDoc,
+  doc,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore";
 
 const TAX_RATE = 0.1; // 10%
 
@@ -37,111 +45,135 @@ export default function WaterBillingConfirmScreen({ route, navigation }) {
   const canSelectCard = cards.length > 0;
 
   useEffect(() => {
-   const fetchUserCards = async () => {
-  const currentUser = auth.currentUser;
+    const fetchUserCards = async () => {
+      const currentUser = auth.currentUser;
 
-  if (!currentUser) {
-    setFetchingCards(false);
-    return;
-  }
-
-  try {
-    const fetchedCards = [];
-
-    // accounts/{uid}/visa
-    const visaSnapshot = await getDocs(
-      collection(db, "accounts", currentUser.uid, "visa")
-    );
-
-    visaSnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-
-      if (data.cardNumber) {
-        fetchedCards.push({
-          id: `visa-${docSnap.id}`,
-          cardType: "visa",
-          cardNumber: data.cardNumber,
-          label: `VISA •••• ${data.cardNumber.slice(-4)}`,
-          fullName: data.fullName || "",
-          balance: data.balance || 0,
-        });
+      if (!currentUser) {
+        setFetchingCards(false);
+        return;
       }
-    });
 
+      try {
+        const accountRef = doc(db, "accounts", currentUser.uid);
 
-    // accounts/{uid}/master
-    const masterSnapshot = await getDocs(
-      collection(db, "accounts", currentUser.uid, "master")
-    );
+        const accountSnap = await getDoc(accountRef);
+        console.log("Document exists:", accountSnap.exists());
 
-    masterSnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
+        if (accountSnap.exists()) {
+          console.log(accountSnap.data());
+        }
 
-      if (data.cardNumber) {
-        fetchedCards.push({
-          id: `master-${docSnap.id}`,
-          cardType: "master",
-          cardNumber: data.cardNumber,
-          label: `MASTERCARD •••• ${data.cardNumber.slice(-4)}`,
-          fullName: data.fullName || "",
-          balance: data.balance || 0,
-        });
+        const fetchedCards = [];
+
+        if (accountSnap.exists()) {
+          const accountData = accountSnap.data();
+
+          if (accountData.master) {
+            fetchedCards.push({
+              id: "master",
+              ...accountData.master,
+              label: `Mastercard •••• ${accountData.master.cardNumber.slice(-4)}`,
+            });
+          }
+
+          if (accountData.visa) {
+            fetchedCards.push({
+              id: "visa",
+              ...accountData.visa,
+              label: `Visa •••• ${accountData.visa.cardNumber.slice(-4)}`,
+            });
+          }
+        }
+
+        setCards(fetchedCards);
+
+        if (fetchedCards.length > 0) {
+          setSelectedCard(fetchedCards[0]);
+        }
+
+      } catch (error) {
+        console.log(error);
+      } finally {
+        setFetchingCards(false);
       }
-    });
-
-
-    setCards(fetchedCards);
-
-    if (fetchedCards.length > 0) {
-      setSelectedCard(fetchedCards[0]);
-    }
-
-  } catch (error) {
-    console.error("Error fetching cards:", error);
-    Alert.alert("Error", "Failed to load your payment cards/accounts.");
-  } finally {
-    setFetchingCards(false);
-  }
-};
-
-fetchUserCards();
+    };
+    fetchUserCards();
   }, []);
 
   const handlePay = async () => {
     const currentUser = auth.currentUser;
+
     if (!currentUser) {
-      Alert.alert('Error', 'No authenticated user found. Please log in again.');
+      Alert.alert("Error", "No authenticated user found. Please log in again.");
       return;
     }
 
     if (!selectedCard) {
-      Alert.alert('Error', 'Please select a payment card or account.');
+      Alert.alert("Error", "Please select a payment card or account.");
       return;
     }
+
     setLoading(true);
+
     try {
-      await addDoc(collection(db, 'transactions'), {
+      const accountRef = doc(db, "accounts", currentUser.uid);
+      const accountSnap = await getDoc(accountRef);
+
+      if (!accountSnap.exists()) {
+        Alert.alert("Error", "Account not found.");
+        return;
+      }
+
+      const accountData = accountSnap.data();
+
+      const selectedType = selectedCard.cardType; // "master" or "visa"
+
+      if (!accountData[selectedType]) {
+        Alert.alert("Error", "Selected card not found.");
+        return;
+      }
+
+      const currentBalance = Number(accountData[selectedType].balance);
+
+      if (currentBalance < total) {
+        Alert.alert("Insufficient Balance", "You don't have enough balance.");
+        return;
+      }
+
+      const newBalance = currentBalance - total;
+
+      // Update card balance
+      await updateDoc(accountRef, {
+        [`${selectedType}.balance`]: newBalance,
+      });
+
+      // Save transaction
+      await addDoc(collection(db, "transactions"), {
         userId: currentUser.uid,
-        waterBoard: waterBoard || '',
-        billNumber: billNumber || '',
+        waterBoard: waterBoard || "",
+        billNumber: billNumber || "",
         amount: numericAmount,
-        tax: tax,
-        total: total,
-        accountUsed: selectedCard ? selectedCard.label : 'Default Card',
-        type: 'water',
-        status: 'successful',
+        tax,
+        total,
+        accountUsed: selectedCard.label,
+        cardNumber: selectedCard.cardNumber,
+        cardType: selectedCard.cardType,
+        type: "waterBill",
+        status: "successful",
         createdAt: serverTimestamp(),
       });
 
-      navigation.navigate('WaterBillingSuccessful', {
+      navigation.navigate("WaterBillingSuccessful", {
         waterBoard,
         billNumber,
         amount: numericAmount,
         tax,
         total,
       });
+
     } catch (error) {
-      console.error('Error saving water billing transaction:', error);
+      console.error("Error:", error);
+      Alert.alert("Error", "Payment failed.");
     } finally {
       setLoading(false);
     }

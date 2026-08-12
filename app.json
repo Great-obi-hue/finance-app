@@ -3,13 +3,6 @@
     "name": "finance-app",
     "slug": "finance-app",
     "version": "1.0.0",
-
-    "splash": {
-      "image": "./assets/images/fynzo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
-
     "android": {
       "package": "com.anonymous.financeapp",
       "adaptiveIcon": {
@@ -25,10 +18,22 @@
       }
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/fynzo.png",
+          "imageWidth": 320,
+          "resizeMode": "contain",
+          "backgroundColor": "#5C75F0"
+        }
+      ],
       "expo-font",
       "expo-localization",
       "expo-sharing",
       "expo-status-bar"
-    ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.anonymous.financeapp"
+    }
   }
 }

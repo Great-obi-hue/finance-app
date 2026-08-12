@@ -115,6 +115,7 @@ const FALLBACK_TRANSACTIONS = [
         id: "1",
         type: "waterBill",
         amount: "- ₦280.00",
+        title: "Water Bill",
         status: "Successful",
         isExpense: true,
         icon: "water-outline",
@@ -125,6 +126,7 @@ const FALLBACK_TRANSACTIONS = [
         id: "2",
         type: "salary",
         amount: "+ ₦3,500.00",
+        title: "Salary",
         status: "Successful",
         isExpense: false,
         icon: "wallet-outline",
@@ -135,6 +137,7 @@ const FALLBACK_TRANSACTIONS = [
         id: "3",
         type: "grocery",
         amount: "- ₦120.50",
+        title: "Grocery",
         status: "Successful",
         isExpense: true,
         icon: "cart-outline",
@@ -145,6 +148,7 @@ const FALLBACK_TRANSACTIONS = [
         id: "4",
         type: "electricBill",
         amount: "- ₦480.50",
+        title: "Electric Bill",
         status: "Successful",
         isExpense: true,
         icon: "power",
@@ -155,6 +159,7 @@ const FALLBACK_TRANSACTIONS = [
         id: "5",
         type: "internetBill",
         amount: "- ₦100.00",
+        title: "Internet Bill",
         status: "Successful",
         isExpense: true,
         icon: "wifi-outline",
@@ -167,6 +172,7 @@ const FALLBACK_TRANSACTIONS = [
         recipientName: "Jane Cooper",
         recipientAccount: "••••2236",
         amount: "- ₦320.00",
+        title: "Withdrawal",
         status: "Successful",
         isExpense: true,
         icon: "swap-horizontal",
@@ -180,6 +186,7 @@ const FALLBACK_TRANSACTIONS = [
         phoneNumber: "+2348012345678",
         rechargeType: "Airtime",
         amount: "- ₦20.00",
+        title: "Mobile Recharge",
         status: "Successful",
         isExpense: true,
         icon: "phone-portrait-outline",
@@ -191,10 +198,35 @@ const FALLBACK_TRANSACTIONS = [
         type: "deposit",
         depositMethod: "Cash",
         amount: "+ ₦500.00",
+        title: "Cash Deposit",
         status: "Successful",
         isExpense: false,
         icon: "cash-outline",
         iconBg: "#22C55E",
+        createdAt: new Date().toISOString(),
+    },
+    {
+        id: "txn_004",
+        type: "deposit",
+        depositMethod: "Bank Transfer",
+        amount: "+ ₦1,500.00",
+        title: "Bank Deposit",
+        status: "Failed",
+        isExpense: false,
+        icon: "close-circle-outline",
+        iconBg: "#EF4444",
+        createdAt: new Date().toISOString(),
+    },
+    {
+        id: "txn_005",
+        type: "deposit",
+        depositMethod: "Card",
+        amount: "+ ₦750.00",
+        title: "Card Deposit",
+        status: "Pending",
+        isExpense: false,
+        icon: "time-outline",
+        iconBg: "#F59E0B",
         createdAt: new Date().toISOString(),
     },
 ];
@@ -239,15 +271,15 @@ export const fetchTransactionReport = async () => {
 
         const q = query(
             collection(db, "transactions"),
-            where("senderUid", "==", currentUser.uid),
+            where("userId", "==", currentUser.uid),
             orderBy("createdAt", "desc")
         );
 
         const querySnapshot = await getDocs(q);
 
         const transactions = [];
-        querySnapshot.forEach((docSnap) => {
 
+        querySnapshot.forEach((docSnap) => {
             const data = docSnap.data();
 
             let createdAtIso = new Date().toISOString();
@@ -262,7 +294,6 @@ export const fetchTransactionReport = async () => {
             );
 
             transactions.push({
-
                 // Firebase values
                 id: docSnap.id,
                 ...data,
@@ -272,22 +303,71 @@ export const fetchTransactionReport = async () => {
                 title: template?.title || data.type,
                 icon: template?.icon || "card-outline",
                 iconBg: template?.iconBg || "#2563EB",
-                isExpense: template?.isExpense ?? false,
 
+                // Determine expense automatically
+                isExpense:
+                    template?.isExpense ??
+                    (
+                        data.type === "withdrawal" ||
+                        data.type === "mobileRecharge" ||
+                        data.type === "waterBill" ||
+                        data.type === "internetBill" ||
+                        data.type === "electricBill" ||
+                        data.type === "grocery"
+                    ),
             });
-
         });
 
         return transactions;
 
     } catch (error) {
-
         console.log(
             "Transaction fetch error:",
             error
         );
 
         return [];
+    }
+};
+
+
+
+
+export const fetchCardBalances = async () => {
+    try {
+        const currentUser = auth.currentUser;
+
+        if (!currentUser) {
+            return {
+                visaBalance: 0,
+                masterBalance: 0,
+            };
+        }
+
+        const accountSnap = await getDoc(
+            doc(db, "accounts", currentUser.uid)
+        );
+
+        if (!accountSnap.exists()) {
+            return {
+                visaBalance: 0,
+                masterBalance: 0,
+            };
+        }
+
+        const data = accountSnap.data();
+
+        return {
+            visaBalance: Number(data.visa?.balance || 0),
+            masterBalance: Number(data.master?.balance || 0),
+        };
+    } catch (error) {
+        console.log(error);
+
+        return {
+            visaBalance: 0,
+            masterBalance: 0,
+        };
     }
 };
 
@@ -345,7 +425,7 @@ export const fetchGreeting = async () => {
         const user = userSnap.data();
 
         return {
-            greetingName: user.username,
+            greetingName: user.userName,
         };
 
     } catch (error) {
